@@ -151,6 +151,23 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         </div>
       </div>
       <div class="card">
+        <h2>Gym <small id="gymLbl"></small></h2>
+        <form id="gymForm">
+          <div class="row"><input type="text" id="gymName" list="gymNames" placeholder="Exercise or workout (e.g. Bench press)" autocomplete="off" required>
+            <select id="gymType" style="max-width:120px"><option>Strength</option><option>Cardio</option><option>HIIT</option><option>Yoga</option><option>Sports</option><option>Other</option></select></div>
+          <div class="row" style="margin-top:8px">
+            <label class="small muted" style="flex:1">Minutes<input type="number" id="gymMin" min="0" inputmode="numeric" placeholder="20"></label>
+            <label class="small muted" style="flex:1">Sets<input type="number" id="gymSets" min="0" inputmode="numeric" placeholder="3"></label>
+            <label class="small muted" style="flex:1">Reps<input type="number" id="gymReps" min="0" inputmode="numeric" placeholder="10"></label>
+            <label class="small muted" style="flex:1">kg<input type="number" id="gymKg" min="0" step="0.5" inputmode="decimal" placeholder="60"></label>
+          </div>
+          <input type="text" id="gymNote" placeholder="Notes (optional)" style="margin-top:8px" autocomplete="off">
+          <div class="row" style="margin-top:8px"><button class="btn">Log</button><button type="button" class="btn ghost" id="gymRepeat">Repeat last session</button></div>
+        </form>
+        <datalist id="gymNames"></datalist>
+        <ul class="list" id="gymList"></ul>
+      </div>
+      <div class="card">
         <h2>Reading <small id="readLbl"></small></h2>
         <div class="row"><input type="number" id="pages" min="0" inputmode="numeric" placeholder="Pages today"><button class="btn ghost sm" id="pagesPlus">+10</button></div>
         <div class="bar" style="margin-top:10px"><span id="readBar"></span></div>
@@ -367,7 +384,8 @@ function renderToday(){
   document.getElementById("bed").value = dd.bed||""; document.getElementById("wake").value = dd.wake||"";
   document.getElementById("sleepLbl").textContent = sleepHours(dd)!=null ? `${sleepHours(dd).toFixed(1)} h` : "";
   // move
-  const mv=dd.move||0; setRing(document.getElementById("moveRing"), mv/S.goalsCfg.move);
+  renderGym(dd);
+  const mv=moveMin(dd); setRing(document.getElementById("moveRing"), mv/S.goalsCfg.move);
   document.getElementById("moveLbl").textContent = `${mv}/${S.goalsCfg.move} min`;
   // reading
   const pg=dd.pages||0; document.getElementById("pages").value = pg||"";
@@ -375,6 +393,39 @@ function renderToday(){
   document.getElementById("readBar").style.width = Math.min(100,pg/S.goalsCfg.pages*100)+"%";
   scale("mood",["😞","🙁","😐","🙂","😄"],dd.mood); scale("energy",["🪫","😴","⚡","⚡⚡","🔥"],dd.energy);
 }
+const gymMin = dd => (dd.gym||[]).reduce((a,g)=>a+(g.min||0),0);
+const moveMin = dd => (dd.move||0) + gymMin(dd);
+function gymDetail(g){ const p=[]; if(g.sets&&g.reps) p.push(`${g.sets}×${g.reps}`); else if(g.sets) p.push(`${g.sets} sets`); else if(g.reps) p.push(`${g.reps} reps`); if(g.kg) p.push(`${g.kg} kg`); if(g.min) p.push(`${g.min} min`); return p.join(" · "); }
+function renderGym(dd){
+  const gl=dd.gym||[];
+  document.getElementById("gymList").innerHTML = gl.length ? gl.map(g=>`<li data-gym="${g.id}"><span class="pill">${esc(g.type)}</span><span class="t"><strong>${esc(g.name)}</strong><br><span class="small muted">${esc(gymDetail(g))}${g.note?` — ${esc(g.note)}`:""}</span></span><button class="icon" data-gdel aria-label="Delete">✕</button></li>`).join("") : `<li class="empty">No workout logged yet today.</li>`;
+  const m=gymMin(dd); document.getElementById("gymLbl").textContent = gl.length ? `${gl.length} logged${m?` · ${m} min`:""}` : "";
+  const names=new Set(); Object.values(S.days).forEach(d=>(d.gym||[]).forEach(g=>names.add(g.name)));
+  document.getElementById("gymNames").innerHTML=[...names].map(n=>`<option value="${esc(n)}">`).join("");
+}
+document.getElementById("gymForm").addEventListener("submit", e=>{
+  e.preventDefault(); const v=id=>document.getElementById(id).value.trim(); const num=id=>Math.max(0,+v(id)||0);
+  if(!v("gymName")) return;
+  const dd=day(ymd(today())); (dd.gym ||= []).push({id:uid(), name:v("gymName"), type:v("gymType"), min:num("gymMin"), sets:num("gymSets"), reps:num("gymReps"), kg:num("gymKg"), note:v("gymNote")});
+  ["gymName","gymMin","gymSets","gymReps","gymKg","gymNote"].forEach(id=>document.getElementById(id).value="");
+  save(); renderAll();
+});
+document.getElementById("gymName").addEventListener("change", e=>{ // prefill from the last time you did this exercise
+  const name=e.target.value.trim().toLowerCase(); if(!name) return;
+  const keys=Object.keys(S.days).sort().reverse();
+  for(const k of keys){ const g=(S.days[k].gym||[]).slice().reverse().find(x=>x.name.toLowerCase()===name); if(g){
+    document.getElementById("gymType").value=g.type; [["gymMin","min"],["gymSets","sets"],["gymReps","reps"],["gymKg","kg"]].forEach(([id,f])=>{ const el=document.getElementById(id); if(!el.value && g[f]) el.value=g[f]; }); break; } }
+});
+document.getElementById("gymRepeat").addEventListener("click", ()=>{
+  const t=ymd(today()); const k=Object.keys(S.days).filter(x=>x<t && (S.days[x].gym||[]).length).sort().pop();
+  if(!k){ toast("No earlier session to repeat"); return; }
+  const dd=day(t); (dd.gym ||= []).push(...S.days[k].gym.map(g=>({...g, id:uid()})));
+  save(); renderAll(); toast(`Copied ${S.days[k].gym.length} from ${parseYmd(k).toDateString().slice(0,10)}`);
+});
+document.getElementById("gymList").addEventListener("click", e=>{
+  if(!e.target.closest("[data-gdel]")) return; const id=e.target.closest("li").dataset.gym; const dd=day(ymd(today()));
+  dd.gym=(dd.gym||[]).filter(g=>g.id!==id); save(); renderAll();
+});
 function sleepHours(dd){ if(!dd.bed||!dd.wake) return null; const [bh,bm]=dd.bed.split(":").map(Number),[wh,wm]=dd.wake.split(":").map(Number); let h=(wh*60+wm-(bh*60+bm))/60; if(h<=0) h+=24; return h; }
 function scale(id, icons, val){ document.getElementById(id).innerHTML = icons.map((ic,i)=>`<button class="${val===i+1?"on":""}" data-sc="${id}" data-v="${i+1}">${ic}</button>`).join(""); }
 
@@ -497,7 +548,7 @@ document.getElementById("goals").addEventListener("click", e=>{ const b=e.target
 function dayScore(k){
   const dd=S.days[k]; const d=parseYmd(k); const parts=[];
   if(dd){ if(dd.tasks.length) parts.push(dd.tasks.filter(t=>t.done).length/dd.tasks.length);
-    if(dd.water) parts.push(Math.min(1,dd.water/S.goalsCfg.water)); if(dd.move) parts.push(Math.min(1,dd.move/S.goalsCfg.move)); if(dd.pages) parts.push(Math.min(1,dd.pages/S.goalsCfg.pages)); }
+    if(dd.water) parts.push(Math.min(1,dd.water/S.goalsCfg.water)); if(moveMin(dd)) parts.push(Math.min(1,moveMin(dd)/S.goalsCfg.move)); if(dd.pages) parts.push(Math.min(1,dd.pages/S.goalsCfg.pages)); }
   const hs=S.habits.filter(h=>h.days.includes(dowIdx(d))); if(hs.length){ const h=hs.filter(h=>h.log[k]).length/hs.length; if(h>0||parts.length) parts.push(h); }
   return parts.length ? parts.reduce((a,b)=>a+b,0)/parts.length : 0;
 }

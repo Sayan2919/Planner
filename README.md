@@ -2,7 +2,7 @@
 
 A one-file personal planner that runs in any browser — phone, tablet or computer — and installs to your home screen.
 
-**Cards:** Today (with progress ring) · Clear your head (brain dump that sorts itself) · Week (type “Dentist Tue 4pm”) · Habits with streaks · Water · Sleep · Move · Reading · Mood & energy check-in · Quit streaks · Life wheel · Goals with steps · Year in days · 8 themes + custom colors, glass and corners · Backup/restore.
+**Cards:** Today (with progress ring) · Clear your head (brain dump that sorts itself) · Week (type “Dentist Tue 4pm”) · Habits with streaks · Gym log (exercise, type, minutes, sets × reps × kg, notes, repeat last session) · Water · Sleep · Move · Reading · Mood & energy check-in · Quit streaks · Life wheel · Goals with steps · Year in days · 8 themes + custom colors, glass and corners · Backup/restore.
 
 Data stays in your browser (localStorage). Each device keeps its own copy — use **Me → Save backup / Restore** to move data between devices.
 
