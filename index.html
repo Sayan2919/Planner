@@ -69,7 +69,7 @@ nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + e
 nav.tabs button{border:0;background:none;color:var(--muted);padding:9px 14px;border-radius:999px;cursor:pointer;font-weight:600;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
 nav.tabs button svg{width:20px;height:20px}
 nav.tabs button.on{background:var(--accent);color:#0b0d12}
-@media(max-width:420px){nav.tabs button{padding:8px 10px;font-size:11px}}
+@media(max-width:480px){nav.tabs{gap:0;padding:5px}nav.tabs button{padding:7px 8px;font-size:10.5px}}
 /* week */
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 @media(max-width:800px){.week{grid-template-columns:1fr}}
@@ -116,6 +116,17 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .chips button{padding:5px 10px;font-size:12px}
 .chips button.on{background:color-mix(in srgb,var(--accent2) 30%,transparent);border-color:var(--accent2)}
 .gymfields label{flex:1;min-width:70px}
+.bmiscale{position:relative;height:10px;border-radius:99px;background:linear-gradient(90deg,#60a5fa 0 18%,#4ade80 18% 50%,#facc15 50% 75%,#f87171 75%)}
+.bmiscale span{position:absolute;top:-4px;width:18px;height:18px;border-radius:50%;background:var(--text);border:3px solid var(--bg);transform:translateX(-50%);display:none}
+.trdays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.trdays button{border:1px solid var(--line);background:rgba(0,0,0,.2);border-radius:12px;padding:8px 2px;cursor:pointer;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.trdays button b{font-size:15px}
+.trdays button.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.trdays button.today b{color:var(--accent)}
+.trdays button.done::after{content:"✓";color:var(--accent2);font-weight:700}
+.block{margin-top:14px}
+.block h3{font-size:13px;margin:0 0 4px;display:flex;justify-content:space-between;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ex .t small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--bg2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 .empty{color:var(--muted);font-size:13px;padding:8px 0}
@@ -138,6 +149,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         </div>
         <ul class="list" id="todayList"></ul>
       </div>
+      <div class="card" id="todayTrain"></div>
       <div class="card">
         <h2>Clear your head <small>one thought per line</small></h2>
         <textarea id="dump" placeholder="Email the landlord&#10;Gym tomorrow 7am&#10;Dentist Tue 4pm&#10;Buy birthday gift"></textarea>
@@ -213,6 +225,47 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     </div>
   </section>
 
+  <!-- TRAINER -->
+  <section class="view" id="v-trainer">
+    <div class="grid">
+      <div class="card">
+        <h2>Your body <small id="trBmiCat"></small></h2>
+        <div class="row">
+          <label class="small muted" style="flex:1">Height (cm)<input type="number" id="trHeight" min="100" max="250" inputmode="decimal" placeholder="175"></label>
+          <label class="small muted" style="flex:1">Weight (kg)<input type="number" id="trWeight" min="25" max="350" step="0.1" inputmode="decimal" placeholder="80"></label>
+          <label class="small muted" style="flex:1">Target (kg)<input type="number" id="trTarget" min="25" max="350" step="0.1" inputmode="decimal" placeholder="72"></label>
+        </div>
+        <div class="ringwrap" style="margin-top:14px">
+          <div><div class="small muted">BMI</div><div class="big" id="trBmi">—</div></div>
+          <div style="flex:1;min-width:180px">
+            <div class="bmiscale"><span id="trBmiDot"></span></div>
+            <div class="row small muted" style="justify-content:space-between;margin-top:4px"><span>18.5</span><span>25</span><span>30</span></div>
+          </div>
+        </div>
+        <p class="small muted" id="trGoalTxt" style="margin:12px 0 0"></p>
+        <p class="small muted" style="margin:8px 0 0">BMI is a rough guide only. For South Asian adults, health risk starts lower, from about 23.</p>
+      </div>
+      <div class="card">
+        <h2>Progress <small id="trProgLbl"></small></h2>
+        <div class="bar"><span id="trProgBar"></span></div>
+        <svg id="trChart" viewBox="0 0 300 110" style="width:100%;margin-top:10px"></svg>
+        <p class="small muted" style="margin:6px 0 0">Update your weight above once a week, same time of day — it's saved for today and charted here.</p>
+        <h2 style="margin-top:14px">Plan settings</h2>
+        <div class="row">
+          <label class="small muted" style="flex:1">Minutes a day<input type="number" id="trMin" min="20" max="180" step="5" inputmode="numeric"></label>
+          <label class="small muted" style="flex:1">Program start<input type="date" id="trStart"></label>
+        </div>
+      </div>
+      <div class="card span2" id="trPlanCard">
+        <div class="row" style="justify-content:space-between"><button class="btn ghost sm" id="trPrev">‹</button><div style="text-align:center"><strong id="trWeekLbl"></strong><div class="small muted" id="trPhaseLbl"></div></div><button class="btn ghost sm" id="trNext">›</button></div>
+        <p class="small muted" id="trPhaseNote" style="margin:10px 0"></p>
+        <div class="trdays" id="trDays"></div>
+        <div id="trDay"></div>
+      </div>
+    </div>
+    <p class="small muted" style="margin:14px 4px 0">This plan is general guidance, not medical advice. If you have an injury, heart condition or other health issue, check with a doctor before starting. Stop any exercise that causes pain.</p>
+  </section>
+
   <!-- YEAR -->
   <section class="view" id="v-year">
     <div class="grid">
@@ -270,6 +323,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
   <button data-v="today" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Today</button>
   <button data-v="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Week</button>
   <button data-v="habits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c3 4 6 6 6 10a6 6 0 0 1-12 0c0-4 3-6 6-10z"/></svg>Habits</button>
+  <button data-v="trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Trainer</button>
   <button data-v="year"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Year</button>
   <button data-v="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Me</button>
 </nav>
@@ -565,6 +619,169 @@ document.getElementById("quitList").addEventListener("click", e=>{ const b=e.tar
   if(b.dataset.qa==="reset"){ if(confirm("Reset the counter to today?")) q.since=ymd(today()); } else if(confirm("Remove this streak?")) S.quits=S.quits.filter(x=>x.id!==id);
   save(); renderHabits(); });
 
+/* ---------- TRAINER ---------- */
+const defaultStart = () => { const t=today(); return ymd(dowIdx(t)>=5 ? addDays(mondayOf(t),7) : mondayOf(t)); }; // weekend → start next Monday
+const TR = () => (S.trainer ||= {height:"", target:"", min:90, start:defaultStart(), weights:[], done:{}});
+const curWeight = () => { const w=TR().weights; return w.length ? w[w.length-1].kg : null; };
+const bmiOf = (kg,cm) => kg&&cm ? kg/((cm/100)**2) : null;
+const bmiCat = b => b<18.5?"Underweight":b<25?"Healthy":b<30?"Overweight":"Obese";
+function trGoal(){ const w=curWeight(), t=+TR().target; if(!w||!t) return "maintain"; return t < w-0.5 ? "lose" : t > w+0.5 ? "gain" : "maintain"; }
+// exercise library: [name, equipment]
+const LIB = {
+  fullA:{1:[["Leg press","Machine"],["Chest press machine","Machine"],["Lat pulldown","Cable"],["Glute bridge","Bodyweight"],["Seated cable row","Cable"],["Plank","Bodyweight","core"]]},
+  fullB:{1:[["Bodyweight box squat","Bench"],["Seated shoulder press machine","Machine"],["Seated cable row","Cable"],["Lying leg curl machine","Machine"],["Incline push-up (hands on bench)","Bench"],["Dead bug","Mat","core"]]},
+  push:{2:[["Dumbbell bench press","Dumbbells"],["Seated dumbbell shoulder press","Dumbbells"],["Incline dumbbell press","Dumbbells"],["Push-up","Bodyweight"],["Cable triceps pushdown","Cable"],["Dumbbell lateral raise","Dumbbells"]],
+        3:[["Barbell bench press","Barbell"],["Standing overhead press","Barbell"],["Incline dumbbell press","Dumbbells"],["Dips (assisted if needed)","Dip station"],["Cable fly","Cable"],["Overhead triceps extension","Cable"]]},
+  legs:{2:[["Goblet squat","Dumbbells"],["Dumbbell Romanian deadlift","Dumbbells"],["Leg press","Machine"],["Walking lunge","Dumbbells"],["Lying leg curl machine","Machine"],["Calf raise","Machine"]],
+        3:[["Barbell back squat","Barbell"],["Barbell Romanian deadlift","Barbell"],["Bulgarian split squat","Dumbbells"],["Leg press","Machine"],["Lying leg curl machine","Machine"],["Standing calf raise","Machine"]]},
+  pull:{2:[["Lat pulldown","Cable"],["One-arm dumbbell row","Dumbbells"],["Chest-supported row machine","Machine"],["Face pull","Cable"],["Dumbbell hammer curl","Dumbbells"],["Back extension","Bench"]],
+        3:[["Pull-up (assisted if needed)","Pull-up bar"],["Barbell bent-over row","Barbell"],["Lat pulldown","Cable"],["Face pull","Cable"],["EZ-bar curl","EZ bar"],["Back extension","Bench"]]},
+  core:{1:[["Plank","Mat"],["Dead bug","Mat"],["Bird dog","Mat"],["Side plank","Mat"]],
+        2:[["Plank","Mat"],["Bicycle crunch","Mat"],["Russian twist","Medicine ball"],["Side plank","Mat"]],
+        3:[["Hanging knee raise","Pull-up bar"],["Cable woodchop","Cable"],["Ab wheel rollout","Mat"],["Plank with shoulder tap","Mat"]]},
+};
+const lib = (k,ph) => { const L=LIB[k]; for(let p=Math.min(ph,3); p>=1; p--) if(L[p]) return L[p]; return []; };
+// phase = 1 Foundation (wk 1–4), 2 Build (5–8), 3 Strength (9–12), 4 Performance (13+); every 4th week is lighter
+function phaseOf(week){ const ph=Math.min(4, Math.ceil(week/4)); const wip=(week-1)%4; return {ph, wip, deload:wip===3}; }
+const PHASE = {
+  1:{name:"Foundation", sets:[2,2,3,2], reps:"12–15", rest:90, effort:"Light weights. Learn the movement; stop with 4+ reps left in the tank.", hiitCap:12, core:"30 sec"},
+  2:{name:"Build", sets:[3,3,3,2], reps:"10–12", rest:75, effort:"Moderate. Finish each set with 2–3 reps left. Add weight when all sets hit 12.", hiitCap:18, core:"40 sec"},
+  3:{name:"Strength", sets:[3,4,4,3], reps:"8–10", rest:90, effort:"Challenging. 1–2 reps left. Add 2.5 kg when you reach the top of the range.", hiitCap:22, core:"45 sec"},
+  4:{name:"Performance", sets:[4,4,4,3], reps:"6–8", rest:120, effort:"Heavy main lifts with perfect form; keep accessories at 10–12.", hiitCap:25, core:"60 sec"},
+};
+const CARDIO = {
+  1:["Incline treadmill walk","Treadmill","Easy pace — you can talk in full sentences (zone 2)."],
+  2:["Elliptical or rowing machine","Elliptical","Steady pace; in the last 10 min do 5 × 1 min faster, 1 min easy."],
+  3:["Treadmill intervals","Treadmill","Warm up 5 min, then 6 × 2 min hard / 2 min easy, rest steady."],
+  4:["Mixed cardio intervals","Rowing machine","8 × 90 s hard / 90 s easy on rower or bike, rest steady."],
+};
+const HIIT = {
+  1:["Low-impact circuit","Bodyweight","March in place, bodyweight squats, wall push-ups, step-ups — 30 s on / 30 s off."],
+  2:["Conditioning circuit","Kettlebell","Kettlebell swings, jump rope, mountain climbers, box step-ups — 40 s on / 20 s off."],
+  3:["HIIT circuit","Battle ropes","Burpees, battle ropes, kettlebell swings, air bike sprints — 40 s on / 20 s off."],
+  4:["HIIT circuit","Air bike","Air bike sprints, slam balls, box jumps, sled push — 45 s on / 15 s off."],
+};
+const DAYS = [
+  {key:"str1", title:ph=>ph===1?"Full body A":"Upper body — push"},
+  {key:"cardio", title:()=>"Cardio + core"},
+  {key:"str2", title:ph=>ph===1?"Full body B":"Lower body"},
+  {key:"hiit", title:()=>"Conditioning + mobility"},
+  {key:"str3", title:ph=>ph===1?"Full body A":"Upper body — pull"},
+  {key:"long", title:()=>"Long cardio + core"},
+  {key:"rest", title:()=>"Active recovery"},
+];
+function buildDay(week, di){
+  const {ph,wip,deload}=phaseOf(week), P=PHASE[ph], goal=trGoal();
+  const total=Math.max(20, +TR().min||90), warm=total>=60?10:5, cool=total>=60?10:5, main=total-warm-cool;
+  const rStr = goal==="lose"?0.6 : goal==="gain"?0.8 : 0.7;
+  const sets = P.sets[wip], items=[]; let n=0;
+  const add = o => items.push({id:`${di}-${n++}`, ...o});
+  const D=DAYS[di];
+  add({block:"Warm-up", name: D.key==="rest"?"Easy walk to warm up":"Easy cardio + dynamic stretches", eq:["Treadmill"], cat:"Cardio", min:warm, how:"Arm circles, leg swings, hip openers, bodyweight squats."});
+  const cardio = (mins, label) => { const c=CARDIO[ph]; add({block:label||"Cardio", name:c[0], eq:[c[1]], cat:"Cardio", min:Math.round(mins), how: deload?"Lighter week — keep it easy and conversational.":c[2]}); };
+  const core = (mins) => { const L=lib("core",ph); const per=Math.max(1,Math.round(mins/4)); const k=Math.min(L.length, Math.max(2, Math.floor(mins/per)));
+    L.slice(0,k).forEach(([nm,eq])=>add({block:"Core", name:nm, eq:[eq], cat:"Strength", sets:deload?2:Math.min(3,sets), reps:/plank/i.test(nm)?P.core:"12 each side", min:per, how:"Rest 30 s between sets. Keep your lower back flat."})); };
+  if(D.key.startsWith("str")){
+    const k = ph===1 ? (D.key==="str2"?"fullB":"fullA") : {str1:"push",str2:"legs",str3:"pull"}[D.key];
+    const L = lib(k,ph); const budget=Math.round(main*rStr); let used=0;
+    for(let j=0;j<L.length;j++){ const [nm,eq,kind]=L[j]; const main2 = j<2 && ph>=3; // first two are the main lifts
+      const s = kind==="core"?Math.min(3,sets):sets; const rest = main2?P.rest:Math.min(P.rest,75); const reps = kind==="core"?P.core:(ph===4&&!main2?"10–12":P.reps);
+      const est=Math.round(s*(0.75+rest/60)+1.5); if(used+est>budget+5 && used>0) break;
+      used+=est; add({block:"Strength", name:nm, eq:[eq], cat:"Strength", sets:s, reps, rest, min:est, how: main2?P.effort:(ph>=3?"Controlled reps, 1–2 left in the tank.":P.effort)}); }
+    cardio(main-used, "Cardio finisher");
+  } else if(D.key==="cardio" || D.key==="long"){
+    const c = Math.round(main*(D.key==="long"?0.8:0.7)); cardio(c, D.key==="long"?"Long steady cardio":"Cardio"); core(main-c);
+  } else if(D.key==="hiit"){
+    const h=Math.min(Math.round(main*0.35), deload?Math.round(P.hiitCap*0.6):P.hiitCap); const hh=HIIT[ph];
+    add({block:"Conditioning", name:hh[0], eq:[hh[1]], cat:"HIIT", min:h, how:hh[2]+(ph===1?" Go at your own pace; rest whenever you need.":"")});
+    const mob=Math.round(main*0.25); cardio(main-h-mob, "Steady cardio");
+    add({block:"Mobility", name:"Hips, hamstrings and shoulders flow", eq:["Mat","Foam roller"], cat:"Mobility", min:mob, how:"Foam roll 5 min, then hold each stretch 30–45 s."});
+  } else {
+    const walk=Math.round(main*0.5);
+    add({block:"Recovery", name:"Easy walk outdoors", eq:["Outdoor run"], cat:"Cardio", min:walk, how:"Relaxed pace. Fresh air counts."});
+    add({block:"Recovery", name:"Yoga and stretching", eq:["Mat","Foam roller"], cat:"Mobility", min:main-walk, how:"Gentle flow: cat-cow, child's pose, pigeon, hamstring stretch."});
+  }
+  add({block:"Cool-down", name:"Stretch and breathe", eq:["Mat"], cat:"Mobility", min:cool, how:"Slow stretches for the muscles you used; finish with 2 min slow breathing."});
+  return {title:D.title(ph), items, total:items.reduce((a,x)=>a+(x.min||0),0)};
+}
+let trWeek=null, trDaySel=null;
+const progWeekOf = d => Math.floor((mondayOf(d) - mondayOf(parseYmd(TR().start)))/(7*864e5))+1;
+function renderTrainer(){
+  const T=TR(), w=curWeight(), h=+T.height, t=+T.target, b=bmiOf(w,h);
+  const set=(id,v)=>{ const el=document.getElementById(id); if(document.activeElement!==el) el.value=v; };
+  set("trHeight",T.height||""); set("trWeight",w||""); set("trTarget",T.target||""); set("trMin",T.min||90); set("trStart",T.start);
+  document.getElementById("trBmi").textContent = b ? b.toFixed(1) : "—";
+  document.getElementById("trBmiCat").textContent = b ? bmiCat(b) : "add height and weight";
+  const dot=document.getElementById("trBmiDot"); if(b){ dot.style.display="block"; dot.style.left=Math.max(0,Math.min(100,(b-15)/(35-15)*100))+"%"; } else dot.style.display="none";
+  let g="";
+  if(h){ const lo=(18.5*(h/100)**2).toFixed(1), hi=(24.9*(h/100)**2).toFixed(1); g=`Healthy weight for your height: ${lo}–${hi} kg. `; }
+  if(w&&t&&h){ const diff=t-w, tb=bmiOf(t,h);
+    if(Math.abs(diff)<=0.5) g+=`You're at your target — the plan focuses on fitness and strength.`;
+    else { const wk=Math.ceil(Math.abs(diff)/(diff<0?0.5:0.25)); g+=`${diff<0?"Lose":"Gain"} ${Math.abs(diff).toFixed(1)} kg — about ${wk} weeks at a healthy ${diff<0?"0.5":"0.25"} kg a week. The plan leans toward ${diff<0?"more cardio":"more strength work"}.`; }
+    if(tb<18.5) g+=` ⚠️ That target is below a healthy BMI (${tb.toFixed(1)}). Consider a target of at least ${(18.5*(h/100)**2).toFixed(1)} kg.`; }
+  document.getElementById("trGoalTxt").textContent = g;
+  // progress
+  const W=T.weights; const first=W.length?W[0].kg:null;
+  let pct=0; if(first!=null&&t&&w!=null&&first!==t) pct=Math.max(0,Math.min(1,(first-w)/(first-t)));
+  document.getElementById("trProgBar").style.width=pct*100+"%";
+  document.getElementById("trProgLbl").textContent = t&&w!=null ? `${w} kg → ${t} kg · ${Math.round(pct*100)}%` : "";
+  const ch=document.getElementById("trChart");
+  if(W.length){ const vals=W.map(x=>x.kg).concat(t?[t]:[]); let mn=Math.min(...vals)-1, mx=Math.max(...vals)+1; const X=i=>W.length===1?150:10+i*280/(W.length-1), Y=v=>100-(v-mn)/(mx-mn)*90;
+    ch.innerHTML = (t?`<line x1="0" x2="300" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--accent2)" stroke-dasharray="4 4"/><text x="296" y="${Y(t)-4}" text-anchor="end" font-size="10" fill="var(--accent2)">target ${t}</text>`:"")+
+      `<polyline points="${W.map((x,i)=>X(i)+","+Y(x.kg)).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2"/>`+W.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.kg)}" r="3" fill="var(--accent)"><title>${x.date}: ${x.kg} kg</title></circle>`).join(""); }
+  else ch.innerHTML=`<text x="150" y="58" text-anchor="middle" font-size="12" fill="var(--muted)">Your weight chart appears here</text>`;
+  // plan
+  const rawWk=progWeekOf(today()), curWk=Math.max(1,rawWk);
+  if(trWeek==null) trWeek=curWk;
+  const {ph,deload}=phaseOf(trWeek), P=PHASE[ph];
+  const ws=addDays(mondayOf(parseYmd(T.start)),(trWeek-1)*7);
+  document.getElementById("trWeekLbl").textContent=`Week ${trWeek}${trWeek===rawWk?" · this week":rawWk<1&&trWeek===1?" · starts soon":""}`;
+  document.getElementById("trPhaseLbl").textContent=`${P.name} phase${deload?" · lighter week":""} · ${ws.toLocaleDateString(undefined,{day:"numeric",month:"short"})}–${addDays(ws,6).toLocaleDateString(undefined,{day:"numeric",month:"short"})}`;
+  document.getElementById("trPhaseNote").textContent = deload ? "Lighter week: fewer sets and easier cardio so your body can recover and come back stronger next week." : `${P.reps} reps · ${P.effort}`;
+  const tk=ymd(today());
+  if(trDaySel==null || trDaySel.week!==trWeek) trDaySel={week:trWeek, di: trWeek===rawWk ? dowIdx(today()) : 0};
+  document.getElementById("trDays").innerHTML = DOW.map((n,i)=>{ const k=ymd(addDays(ws,i)); const plan=buildDay(trWeek,i); const dn=(T.done[k]||[]).length;
+    return `<button class="${i===trDaySel.di?"on":""} ${k===tk?"today":""} ${dn&&dn>=plan.items.length?"done":""}" data-tdi="${i}">${n}<b>${addDays(ws,i).getDate()}</b></button>`; }).join("");
+  const di=trDaySel.di, dk=ymd(addDays(ws,di)), plan=buildDay(trWeek,di), done=new Set(T.done[dk]||[]);
+  if(!w||!h){ document.getElementById("trDay").innerHTML=`<p class="empty">Add your height and weight above to personalise your plan. Until then this is the standard beginner plan.</p>`; }
+  else document.getElementById("trDay").innerHTML="";
+  const blocks=[]; plan.items.forEach(it=>{ let b=blocks.find(x=>x.name===it.block); if(!b) blocks.push(b={name:it.block, items:[], min:0}); b.items.push(it); b.min+=it.min||0; });
+  const doneMin=plan.items.filter(x=>done.has(x.id)).reduce((a,x)=>a+(x.min||0),0);
+  document.getElementById("trDay").innerHTML += `<div class="row" style="margin-top:14px;justify-content:space-between"><div><strong>${esc(plan.title)}</strong><div class="small muted">${parseYmd(dk).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"})} · ${plan.total} min</div></div><span class="pill">${done.size}/${plan.items.length} · ${doneMin} min</span></div>`+
+    blocks.map(b=>`<div class="block"><h3><span>${esc(b.name)}</span><span>${b.min} min</span></h3><ul class="list">${b.items.map(it=>`<li class="ex ${done.has(it.id)?"done":""}" data-tri="${it.id}" data-trk="${dk}"><button class="chk" data-tr="toggle" aria-label="Done"></button><span class="t">${esc(it.name)}${it.sets?` <span class="muted">— ${it.sets} × ${esc(it.reps)}${it.rest?`, rest ${it.rest}s`:""}</span>`:` <span class="muted">— ${it.min} min</span>`}<small>${esc(it.eq.join(", "))} · ${esc(it.how)}</small></span></li>`).join("")}</ul></div>`).join("")+
+    (dk<=tk&&dk>=T.start?`<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-tr-all="${dk}">${done.size===plan.items.length?"Clear all":"Mark all done"}</button><span class="small muted">Ticked items are added to that day's Gym log.</span></div>`:"");
+  renderTodayTraining();
+}
+function trSync(dk, plan, ids){ // mirror ticked plan items into that day's gym log
+  const dd=day(dk); dd.gym=(dd.gym||[]).filter(g=>!String(g.id).startsWith("tr-"));
+  plan.items.filter(it=>ids.includes(it.id)).forEach(it=>{ const e={id:"tr-"+it.id, cat:it.cat, name:it.name, eq:it.eq.slice(), note:"Trainer plan"};
+    if(it.sets){ e.sets=it.sets; const r=parseInt(it.reps); if(!/sec|side/.test(it.reps) && r) e.reps=r; } if(it.min) e.min=it.min; dd.gym.push(e); });
+}
+function trPlanFor(dk){ const d=parseYmd(dk); return buildDay(Math.max(1,progWeekOf(d)), dowIdx(d)); }
+document.getElementById("trPlanCard").addEventListener("click", e=>{
+  const T=TR();
+  const dbtn=e.target.closest("[data-tdi]"); if(dbtn){ trDaySel.di=+dbtn.dataset.tdi; renderTrainer(); return; }
+  const all=e.target.closest("[data-tr-all]"); if(all){ const dk=all.dataset.trAll, plan=trPlanFor(dk); const ids=(T.done[dk]||[]).length===plan.items.length?[]:plan.items.map(x=>x.id); T.done[dk]=ids; trSync(dk,plan,ids); save(); renderAll(); return; }
+  const tg=e.target.closest("[data-tr]"); if(tg){ const li=tg.closest("li"), dk=li.dataset.trk, id=li.dataset.tri;
+    if(dk>ymd(today())){ toast("You can tick this off on the day"); return; }
+    if(dk<TR().start){ toast("That's before your program starts"); return; }
+    const s=new Set(T.done[dk]||[]); s.has(id)?s.delete(id):s.add(id); T.done[dk]=[...s]; trSync(dk,trPlanFor(dk),T.done[dk]); save(); renderAll(); }
+});
+document.getElementById("trPrev").onclick=()=>{ if(trWeek>1){ trWeek--; renderTrainer(); } };
+document.getElementById("trNext").onclick=()=>{ trWeek++; renderTrainer(); };
+document.getElementById("trHeight").addEventListener("change", e=>{ TR().height=+e.target.value||""; save(); renderTrainer(); });
+document.getElementById("trTarget").addEventListener("change", e=>{ TR().target=+e.target.value||""; save(); renderTrainer(); });
+document.getElementById("trMin").addEventListener("change", e=>{ const v=+e.target.value; if(v>=20&&v<=180){ TR().min=v; save(); renderAll(); } else toast("Pick between 20 and 180 minutes"); });
+document.getElementById("trStart").addEventListener("change", e=>{ if(!e.target.value) return; TR().start=e.target.value; trWeek=null; trDaySel=null; save(); renderAll(); });
+document.getElementById("trWeight").addEventListener("change", e=>{ const v=Math.round((+e.target.value)*10)/10; if(!v) return; const W=TR().weights, k=ymd(today());
+  const i=W.findIndex(x=>x.date===k); if(i>=0) W[i].kg=v; else { W.push({date:k, kg:v}); W.sort((a,b)=>a.date<b.date?-1:1); } save(); renderTrainer(); toast("Weight saved for today"); });
+function renderTodayTraining(){
+  const el=document.getElementById("todayTrain"); if(!el) return; const tk=ymd(today());
+  if(tk<TR().start){ el.innerHTML=`<h2>Training</h2><div class="row" style="justify-content:space-between"><div><strong>Your plan starts ${parseYmd(TR().start).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"})}</strong><div class="small muted">Set your height, weight and target first.</div></div><button class="btn sm" data-goto="trainer">Open</button></div>`; return; } const plan=trPlanFor(tk); const done=(TR().done[tk]||[]).length;
+  el.innerHTML=`<h2>Today's training <small>${done}/${plan.items.length} done</small></h2><div class="row" style="justify-content:space-between"><div><strong>${esc(plan.title)}</strong><div class="small muted">Week ${Math.max(1,progWeekOf(today()))} · ${PHASE[phaseOf(Math.max(1,progWeekOf(today()))).ph].name} · ${plan.total} min</div></div><button class="btn sm" data-goto="trainer">Open</button></div>`;
+}
+document.addEventListener("click", e=>{ const b=e.target.closest("[data-goto]"); if(b){ trWeek=null; trDaySel=null; renderTrainer(); go(b.dataset.goto); } });
+
 /* ---------- YEAR ---------- */
 function planYear(){ const t=today(); return t.getMonth()===11 && t.getDate()>=15 ? t.getFullYear()+1 : t.getFullYear(); }
 function renderWheel(){
@@ -656,7 +873,7 @@ function listen(){
 document.getElementById("voiceDump").onclick=listen; document.getElementById("voiceTop").onclick=listen;
 
 /* ---------- nav ---------- */
-const TITLES={today:"Today",week:"Week",habits:"Habits",year:"Year",me:"Me"};
+const TITLES={today:"Today",week:"Week",habits:"Habits",trainer:"Trainer",year:"Year",me:"Me"};
 function go(v){ document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v)); document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); S._view=v; renderHeader(); if(location.hash!=="#"+v) history.replaceState(null,"","#"+v); window.scrollTo(0,0); }
 document.getElementById("tabs").addEventListener("click", e=>{ const b=e.target.closest("[data-v]"); if(b) go(b.dataset.v); });
 function renderHeader(){
@@ -666,7 +883,7 @@ function renderHeader(){
 }
 function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),2200); }
 
-function renderAll(){ renderToday(); renderWeek(); renderHabits(); renderWheel(); renderGoals(); renderYear(); renderHeader(); }
+function renderAll(){ renderToday(); renderWeek(); renderHabits(); renderTrainer(); renderWheel(); renderGoals(); renderYear(); renderHeader(); }
 // roll over at midnight / when returning to the app
 let lastDay=ymd(today());
 function checkDay(){ if(ymd(today())!==lastDay){ lastDay=ymd(today()); weekStart=mondayOf(today()); renderAll(); } }
