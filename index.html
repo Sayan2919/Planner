@@ -231,6 +231,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="card">
         <h2>Your body <small id="trBmiCat"></small></h2>
         <div class="row">
+          <label class="small muted" style="flex:1">Sex<select id="trSex"><option value="">Select</option><option value="m">Male</option><option value="f">Female</option></select></label>
+          <label class="small muted" style="flex:1">Age<input type="number" id="trAge" min="16" max="90" inputmode="numeric" placeholder="28"></label>
+        </div>
+        <div class="row" style="margin-top:8px">
           <label class="small muted" style="flex:1">Height (cm)<input type="number" id="trHeight" min="100" max="250" inputmode="decimal" placeholder="175"></label>
           <label class="small muted" style="flex:1">Weight (kg)<input type="number" id="trWeight" min="25" max="350" step="0.1" inputmode="decimal" placeholder="80"></label>
           <label class="small muted" style="flex:1">Target (kg)<input type="number" id="trTarget" min="25" max="350" step="0.1" inputmode="decimal" placeholder="72"></label>
@@ -242,8 +246,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
             <div class="row small muted" style="justify-content:space-between;margin-top:4px"><span>18.5</span><span>25</span><span>30</span></div>
           </div>
         </div>
+        <div class="row wrap" id="trStats" style="margin-top:12px;gap:16px"></div>
         <p class="small muted" id="trGoalTxt" style="margin:12px 0 0"></p>
-        <p class="small muted" style="margin:8px 0 0">BMI is a rough guide only. For South Asian adults, health risk starts lower, from about 23.</p>
+        <p class="small muted" style="margin:8px 0 0">The BMI number is the same formula for men and women. Sex and age change how much of it is likely fat, so body fat is estimated separately. All of these are rough guides; for South Asian adults, health risk starts at a BMI of about 23.</p>
       </div>
       <div class="card">
         <h2>Progress <small id="trProgLbl"></small></h2>
@@ -461,14 +466,12 @@ const GYM = {
     eq:["Treadmill","Elliptical","Stationary bike","Spin bike","Rowing machine","Stair climber","Air bike","Ski erg","Jump rope","Outdoor run","Outdoor cycle","Swimming pool"]},
   HIIT:{icon:"⚡", name:"Workout (optional, e.g. Tabata)", fields:["min","rounds","kcal"],
     eq:["Bodyweight","Kettlebell","Dumbbells","Battle ropes","Plyo box","Sled","Medicine ball","Slam ball","Jump rope","Air bike","Rowing machine","TRX"]},
-  Mobility:{icon:"🧘", label:"Yoga & mobility", name:"Session (optional, e.g. Vinyasa)", fields:["min"],
-    eq:["Mat","Foam roller","Yoga blocks","Strap","Resistance band","Massage ball","Pilates reformer","Stretching only"]},
   Sports:{icon:"🏸", name:"Notes on the game (optional)", fields:["min","kcal"],
     eq:["Badminton","Football","Cricket","Tennis","Table tennis","Squash","Basketball","Volleyball","Swimming","Boxing"]},
   Other:{icon:"✨", name:"What did you do?", needName:true, fields:["min","kcal"], eq:[]},
 };
 const GF = {min:["Minutes","20"], sets:["Sets","3"], reps:["Reps","10"], kg:["kg","60"], km:["km","3"], kcal:["kcal","250"], rounds:["Rounds","5"], level:["Level","6"]};
-const TYPE_MAP = {Yoga:"Mobility"}; // older entries
+const TYPE_MAP = {}; // older entries
 let gymCat="Strength", gymSel=new Set();
 const catOf = g => GYM[g.cat] ? g.cat : (GYM[TYPE_MAP[g.type]] ? TYPE_MAP[g.type] : (GYM[g.type] ? g.type : "Other"));
 const gymMin = dd => (dd.gym||[]).reduce((a,g)=>a+(g.min||0),0);
@@ -657,7 +660,7 @@ const CARDIO = {
   4:["Mixed cardio intervals","Rowing machine","8 × 90 s hard / 90 s easy on rower or bike, rest steady."],
 };
 const HIIT = {
-  1:["Low-impact circuit","Bodyweight","March in place, bodyweight squats, wall push-ups, step-ups — 30 s on / 30 s off."],
+  1:["Low-impact gym circuit","Air bike","Easy air bike, box step-ups, cable row, goblet squat — 30 s on / 30 s off."],
   2:["Conditioning circuit","Kettlebell","Kettlebell swings, jump rope, mountain climbers, box step-ups — 40 s on / 20 s off."],
   3:["HIIT circuit","Battle ropes","Burpees, battle ropes, kettlebell swings, air bike sprints — 40 s on / 20 s off."],
   4:["HIIT circuit","Air bike","Air bike sprints, slam balls, box jumps, sled push — 45 s on / 15 s off."],
@@ -666,10 +669,10 @@ const DAYS = [
   {key:"str1", title:ph=>ph===1?"Full body A":"Upper body — push"},
   {key:"cardio", title:()=>"Cardio + core"},
   {key:"str2", title:ph=>ph===1?"Full body B":"Lower body"},
-  {key:"hiit", title:()=>"Conditioning + mobility"},
+  {key:"hiit", title:()=>"Conditioning + core"},
   {key:"str3", title:ph=>ph===1?"Full body A":"Upper body — pull"},
   {key:"long", title:()=>"Long cardio + core"},
-  {key:"rest", title:()=>"Active recovery"},
+  {key:"rest", title:()=>"Light recovery session"},
 ];
 function buildDay(week, di){
   const {ph,wip,deload}=phaseOf(week), P=PHASE[ph], goal=trGoal();
@@ -678,7 +681,7 @@ function buildDay(week, di){
   const sets = P.sets[wip], items=[]; let n=0;
   const add = o => items.push({id:`${di}-${n++}`, ...o});
   const D=DAYS[di];
-  add({block:"Warm-up", name: D.key==="rest"?"Easy walk to warm up":"Easy cardio + dynamic stretches", eq:["Treadmill"], cat:"Cardio", min:warm, how:"Arm circles, leg swings, hip openers, bodyweight squats."});
+  add({block:"Warm-up", name:"Easy cardio + dynamic warm-up", eq:["Treadmill"], cat:"Cardio", min:warm, how:"5 min easy treadmill or bike, then arm circles, leg swings and light bodyweight squats."});
   const cardio = (mins, label) => { const c=CARDIO[ph]; add({block:label||"Cardio", name:c[0], eq:[c[1]], cat:"Cardio", min:Math.round(mins), how: deload?"Lighter week — keep it easy and conversational.":c[2]}); };
   const core = (mins) => { const L=lib("core",ph); const per=Math.max(1,Math.round(mins/4)); const k=Math.min(L.length, Math.max(2, Math.floor(mins/per)));
     L.slice(0,k).forEach(([nm,eq])=>add({block:"Core", name:nm, eq:[eq], cat:"Strength", sets:deload?2:Math.min(3,sets), reps:/plank/i.test(nm)?P.core:"12 each side", min:per, how:"Rest 30 s between sets. Keep your lower back flat."})); };
@@ -695,14 +698,14 @@ function buildDay(week, di){
   } else if(D.key==="hiit"){
     const h=Math.min(Math.round(main*0.35), deload?Math.round(P.hiitCap*0.6):P.hiitCap); const hh=HIIT[ph];
     add({block:"Conditioning", name:hh[0], eq:[hh[1]], cat:"HIIT", min:h, how:hh[2]+(ph===1?" Go at your own pace; rest whenever you need.":"")});
-    const mob=Math.round(main*0.25); cardio(main-h-mob, "Steady cardio");
-    add({block:"Mobility", name:"Hips, hamstrings and shoulders flow", eq:["Mat","Foam roller"], cat:"Mobility", min:mob, how:"Foam roll 5 min, then hold each stretch 30–45 s."});
+    const cr=Math.round(main*0.25); cardio(main-h-cr, "Steady cardio"); core(cr);
   } else {
-    const walk=Math.round(main*0.5);
-    add({block:"Recovery", name:"Easy walk outdoors", eq:["Outdoor run"], cat:"Cardio", min:walk, how:"Relaxed pace. Fresh air counts."});
-    add({block:"Recovery", name:"Yoga and stretching", eq:["Mat","Foam roller"], cat:"Mobility", min:main-walk, how:"Gentle flow: cat-cow, child's pose, pigeon, hamstring stretch."});
+    const bike=Math.round(main*0.45), circ=Math.round(main*0.35);
+    add({block:"Easy cardio", name:"Easy stationary bike or elliptical", eq:["Stationary bike","Elliptical"], cat:"Cardio", min:bike, how:"Very easy pace — this day is for recovery, not effort."});
+    add({block:"Light machine circuit", name:"Machine circuit at 50% effort", eq:["Machine","Cable"], cat:"Strength", sets:2, reps:"15", min:circ, how:"Leg extension, chest press, seated row, shoulder press machine — light weight, smooth reps, 60 s rest between machines."});
+    core(main-bike-circ);
   }
-  add({block:"Cool-down", name:"Stretch and breathe", eq:["Mat"], cat:"Mobility", min:cool, how:"Slow stretches for the muscles you used; finish with 2 min slow breathing."});
+  add({block:"Cool-down", name:"Easy bike + static stretches", eq:["Stationary bike","Foam roller"], cat:"Cardio", min:cool, how:"3–5 min very easy cycling, then foam roll and hold stretches for the muscles you trained (30 s each)."});
   return {title:D.title(ph), items, total:items.reduce((a,x)=>a+(x.min||0),0)};
 }
 let trWeek=null, trDaySel=null;
@@ -710,7 +713,7 @@ const progWeekOf = d => Math.floor((mondayOf(d) - mondayOf(parseYmd(TR().start))
 function renderTrainer(){
   const T=TR(), w=curWeight(), h=+T.height, t=+T.target, b=bmiOf(w,h);
   const set=(id,v)=>{ const el=document.getElementById(id); if(document.activeElement!==el) el.value=v; };
-  set("trHeight",T.height||""); set("trWeight",w||""); set("trTarget",T.target||""); set("trMin",T.min||90); set("trStart",T.start);
+  set("trSex",T.sex||""); set("trAge",T.age||""); set("trHeight",T.height||""); set("trWeight",w||""); set("trTarget",T.target||""); set("trMin",T.min||90); set("trStart",T.start);
   document.getElementById("trBmi").textContent = b ? b.toFixed(1) : "—";
   document.getElementById("trBmiCat").textContent = b ? bmiCat(b) : "add height and weight";
   const dot=document.getElementById("trBmiDot"); if(b){ dot.style.display="block"; dot.style.left=Math.max(0,Math.min(100,(b-15)/(35-15)*100))+"%"; } else dot.style.display="none";
@@ -721,6 +724,15 @@ function renderTrainer(){
     else { const wk=Math.ceil(Math.abs(diff)/(diff<0?0.5:0.25)); g+=`${diff<0?"Lose":"Gain"} ${Math.abs(diff).toFixed(1)} kg — about ${wk} weeks at a healthy ${diff<0?"0.5":"0.25"} kg a week. The plan leans toward ${diff<0?"more cardio":"more strength work"}.`; }
     if(tb<18.5) g+=` ⚠️ That target is below a healthy BMI (${tb.toFixed(1)}). Consider a target of at least ${(18.5*(h/100)**2).toFixed(1)} kg.`; }
   document.getElementById("trGoalTxt").textContent = g;
+  const sex=T.sex, age=+T.age, st=[];
+  if(b && sex && age){ const bf=1.20*b+0.23*age-10.8*(sex==="m"?1:0)-5.4; const c=sex==="m"?[[6,"Athletic"],[14,"Fit"],[18,"Average"],[25,"High"]]:[[14,"Athletic"],[21,"Fit"],[25,"Average"],[32,"High"]];
+    const cat = bf<c[0][0]?"Very low":bf<c[1][0]?c[0][1]:bf<c[2][0]?c[1][1]:bf<c[3][0]?c[2][1]:c[3][1];
+    st.push(`<div><div class="small muted">Est. body fat</div><div class="big" style="font-size:22px">${bf.toFixed(0)}%</div><div class="small muted">${cat} for ${sex==="m"?"men":"women"}</div></div>`); }
+  if(w && h && sex && age){ const bmr=10*w+6.25*h-5*age+(sex==="m"?5:-161); const tdee=Math.round(bmr*1.55/10)*10; const goal=trGoal();
+    const tgt = goal==="lose"?Math.max(sex==="m"?1500:1200, tdee-500) : goal==="gain"?tdee+250 : tdee;
+    st.push(`<div><div class="small muted">Calories a day</div><div class="big" style="font-size:22px">${tgt}</div><div class="small muted">${goal==="lose"?`maintenance ${tdee} − 500`:goal==="gain"?`maintenance ${tdee} + 250`:"to maintain"}</div></div>`); }
+  if(!sex||!age) st.push(`<div class="small muted">Add sex and age for body fat and calories.</div>`);
+  document.getElementById("trStats").innerHTML=st.join("");
   // progress
   const W=T.weights; const first=W.length?W[0].kg:null;
   let pct=0; if(first!=null&&t&&w!=null&&first!==t) pct=Math.max(0,Math.min(1,(first-w)/(first-t)));
@@ -770,6 +782,8 @@ document.getElementById("trPlanCard").addEventListener("click", e=>{
 });
 document.getElementById("trPrev").onclick=()=>{ if(trWeek>1){ trWeek--; renderTrainer(); } };
 document.getElementById("trNext").onclick=()=>{ trWeek++; renderTrainer(); };
+document.getElementById("trSex").addEventListener("change", e=>{ TR().sex=e.target.value; save(); renderTrainer(); });
+document.getElementById("trAge").addEventListener("change", e=>{ const v=+e.target.value; TR().age = v>=16&&v<=90 ? v : ""; if(e.target.value && !TR().age) toast("Age between 16 and 90"); save(); renderTrainer(); });
 document.getElementById("trHeight").addEventListener("change", e=>{ TR().height=+e.target.value||""; save(); renderTrainer(); });
 document.getElementById("trTarget").addEventListener("change", e=>{ TR().target=+e.target.value||""; save(); renderTrainer(); });
 document.getElementById("trMin").addEventListener("change", e=>{ const v=+e.target.value; if(v>=20&&v<=180){ TR().min=v; save(); renderAll(); } else toast("Pick between 20 and 180 minutes"); });
@@ -893,7 +907,7 @@ window.addEventListener("storage", e=>{ if(e.key===KEY){ try{ S=Object.assign(de
 
 applyLook(); renderHabDays(); renderWheelSliders(); renderMe(); renderAll();
 { const h=location.hash.slice(1); go(Object.hasOwn(TITLES,h) ? h : "today"); }
-const APP_VERSION="5 · Trainer";
+const APP_VERSION="6 · Gym-only trainer";
 document.getElementById("appVer").textContent=APP_VERSION;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update(); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) r.update(); }); }).catch(()=>{});
