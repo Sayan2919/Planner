@@ -109,6 +109,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .theme{border:2px solid var(--line);border-radius:12px;height:54px;cursor:pointer;position:relative;overflow:hidden;padding:0}
 .theme.on{border-color:var(--text)}
 .theme span{position:absolute;bottom:4px;left:6px;font-size:10px;font-weight:700}
+.cats{display:flex;flex-wrap:wrap;gap:6px}
+.cats button,.chips button{border:1px solid var(--line);background:rgba(0,0,0,.2);border-radius:999px;padding:7px 12px;cursor:pointer;font-size:13px}
+.cats button.on{background:var(--accent);color:#0b0d12;border-color:var(--accent);font-weight:650}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{padding:5px 10px;font-size:12px}
+.chips button.on{background:color-mix(in srgb,var(--accent2) 30%,transparent);border-color:var(--accent2)}
+.gymfields label{flex:1;min-width:70px}
 .toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--bg2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 .empty{color:var(--muted);font-size:13px;padding:8px 0}
@@ -153,14 +160,12 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div class="card">
         <h2>Gym <small id="gymLbl"></small></h2>
         <form id="gymForm">
-          <div class="row"><input type="text" id="gymName" list="gymNames" placeholder="Exercise or workout (e.g. Bench press)" autocomplete="off" required>
-            <select id="gymType" style="max-width:120px"><option>Strength</option><option>Cardio</option><option>HIIT</option><option>Yoga</option><option>Sports</option><option>Other</option></select></div>
-          <div class="row" style="margin-top:8px">
-            <label class="small muted" style="flex:1">Minutes<input type="number" id="gymMin" min="0" inputmode="numeric" placeholder="20"></label>
-            <label class="small muted" style="flex:1">Sets<input type="number" id="gymSets" min="0" inputmode="numeric" placeholder="3"></label>
-            <label class="small muted" style="flex:1">Reps<input type="number" id="gymReps" min="0" inputmode="numeric" placeholder="10"></label>
-            <label class="small muted" style="flex:1">kg<input type="number" id="gymKg" min="0" step="0.5" inputmode="decimal" placeholder="60"></label>
-          </div>
+          <div class="cats" id="gymCats"></div>
+          <div class="small muted" style="margin:10px 0 6px">Equipment <span id="gymEqHint">— tap all you used</span></div>
+          <div class="chips" id="gymEq"></div>
+          <div class="row" style="margin-top:6px"><input type="text" id="gymEqNew" placeholder="Add your own equipment" autocomplete="off"><button type="button" class="btn ghost sm" id="gymEqAdd">+ Add</button></div>
+          <input type="text" id="gymName" list="gymNames" placeholder="Exercise" autocomplete="off" style="margin-top:10px">
+          <div class="row wrap gymfields" id="gymFields" style="margin-top:8px"></div>
           <input type="text" id="gymNote" placeholder="Notes (optional)" style="margin-top:8px" autocomplete="off">
           <div class="row" style="margin-top:8px"><button class="btn">Log</button><button type="button" class="btn ghost" id="gymRepeat">Repeat last session</button></div>
         </form>
@@ -393,28 +398,73 @@ function renderToday(){
   document.getElementById("readBar").style.width = Math.min(100,pg/S.goalsCfg.pages*100)+"%";
   scale("mood",["😞","🙁","😐","🙂","😄"],dd.mood); scale("energy",["🪫","😴","⚡","⚡⚡","🔥"],dd.energy);
 }
+/* ---------- GYM ---------- */
+const GYM = {
+  Strength:{icon:"🏋️", name:"Exercise (e.g. Bench press)", needName:true, fields:["sets","reps","kg","min"],
+    eq:["Barbell","Dumbbells","Kettlebell","Machine","Cable","Smith machine","EZ bar","Trap bar","Bench","Pull-up bar","Dip station","Resistance band","Medicine ball","Bodyweight"]},
+  Cardio:{icon:"🏃", name:"Activity (optional, e.g. Intervals)", fields:["min","km","kcal","level"],
+    eq:["Treadmill","Elliptical","Stationary bike","Spin bike","Rowing machine","Stair climber","Air bike","Ski erg","Jump rope","Outdoor run","Outdoor cycle","Swimming pool"]},
+  HIIT:{icon:"⚡", name:"Workout (optional, e.g. Tabata)", fields:["min","rounds","kcal"],
+    eq:["Bodyweight","Kettlebell","Dumbbells","Battle ropes","Plyo box","Sled","Medicine ball","Slam ball","Jump rope","Air bike","Rowing machine","TRX"]},
+  Mobility:{icon:"🧘", label:"Yoga & mobility", name:"Session (optional, e.g. Vinyasa)", fields:["min"],
+    eq:["Mat","Foam roller","Yoga blocks","Strap","Resistance band","Massage ball","Pilates reformer","Stretching only"]},
+  Sports:{icon:"🏸", name:"Notes on the game (optional)", fields:["min","kcal"],
+    eq:["Badminton","Football","Cricket","Tennis","Table tennis","Squash","Basketball","Volleyball","Swimming","Boxing"]},
+  Other:{icon:"✨", name:"What did you do?", needName:true, fields:["min","kcal"], eq:[]},
+};
+const GF = {min:["Minutes","20"], sets:["Sets","3"], reps:["Reps","10"], kg:["kg","60"], km:["km","3"], kcal:["kcal","250"], rounds:["Rounds","5"], level:["Level","6"]};
+const TYPE_MAP = {Yoga:"Mobility"}; // older entries
+let gymCat="Strength", gymSel=new Set();
+const catOf = g => GYM[g.cat] ? g.cat : (GYM[TYPE_MAP[g.type]] ? TYPE_MAP[g.type] : (GYM[g.type] ? g.type : "Other"));
 const gymMin = dd => (dd.gym||[]).reduce((a,g)=>a+(g.min||0),0);
 const moveMin = dd => (dd.move||0) + gymMin(dd);
-function gymDetail(g){ const p=[]; if(g.sets&&g.reps) p.push(`${g.sets}×${g.reps}`); else if(g.sets) p.push(`${g.sets} sets`); else if(g.reps) p.push(`${g.reps} reps`); if(g.kg) p.push(`${g.kg} kg`); if(g.min) p.push(`${g.min} min`); return p.join(" · "); }
+function gymDetail(g){ const p=[];
+  if(g.sets&&g.reps) p.push(`${g.sets}×${g.reps}`); else if(g.sets) p.push(`${g.sets} sets`); else if(g.reps) p.push(`${g.reps} reps`);
+  if(g.kg) p.push(`${g.kg} kg`); if(g.km) p.push(`${g.km} km`); if(g.rounds) p.push(`${g.rounds} rounds`); if(g.level) p.push(`level ${g.level}`);
+  if(g.min) p.push(`${g.min} min`); if(g.kcal) p.push(`${g.kcal} kcal`); return p.join(" · "); }
+function gymEquipment(cat){ return [...GYM[cat].eq, ...((S.gymEq||{})[cat]||[])]; }
+function renderGymForm(){
+  document.getElementById("gymCats").innerHTML = Object.entries(GYM).map(([k,c])=>`<button type="button" class="${k===gymCat?"on":""}" data-gc="${k}">${c.icon} ${c.label||k}</button>`).join("");
+  const eq=gymEquipment(gymCat);
+  document.getElementById("gymEq").innerHTML = eq.map(e=>`<button type="button" class="${gymSel.has(e)?"on":""}" data-ge="${esc(e)}">${esc(e)}</button>`).join("") || `<span class="small muted">Add the equipment you used below.</span>`;
+  document.getElementById("gymEqHint").textContent = gymCat==="Sports" ? "— pick the sport" : "— tap all you used";
+  const nm=document.getElementById("gymName"); nm.placeholder=GYM[gymCat].name; nm.required=!!GYM[gymCat].needName;
+  const keep={}; document.querySelectorAll("#gymFields input").forEach(i=>keep[i.dataset.f]=i.value);
+  document.getElementById("gymFields").innerHTML = GYM[gymCat].fields.map(f=>`<label class="small muted"><span>${GF[f][0]}</span><input type="number" min="0" step="${f==="kg"||f==="km"||f==="level"?"0.5":"1"}" inputmode="decimal" data-f="${f}" placeholder="${GF[f][1]}" value="${esc(keep[f]||"")}"></label>`).join("");
+}
+document.getElementById("gymCats").addEventListener("click", e=>{ const b=e.target.closest("[data-gc]"); if(!b) return; gymCat=b.dataset.gc; gymSel=new Set(); renderGymForm(); });
+document.getElementById("gymEq").addEventListener("click", e=>{ const b=e.target.closest("[data-ge]"); if(!b) return; const v=b.dataset.ge;
+  if(gymCat==="Sports"){ gymSel = gymSel.has(v)?new Set():new Set([v]); } else gymSel.has(v)?gymSel.delete(v):gymSel.add(v); renderGymForm(); });
+function addOwnEq(){ const i=document.getElementById("gymEqNew"); const v=i.value.trim(); if(!v) return;
+  S.gymEq ||= {}; (S.gymEq[gymCat] ||= []); if(!gymEquipment(gymCat).some(x=>x.toLowerCase()===v.toLowerCase())) S.gymEq[gymCat].push(v);
+  gymSel.add(gymEquipment(gymCat).find(x=>x.toLowerCase()===v.toLowerCase())); i.value=""; save(); renderGymForm(); }
+document.getElementById("gymEqAdd").addEventListener("click", addOwnEq);
+document.getElementById("gymEqNew").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); addOwnEq(); } });
 function renderGym(dd){
   const gl=dd.gym||[];
-  document.getElementById("gymList").innerHTML = gl.length ? gl.map(g=>`<li data-gym="${g.id}"><span class="pill">${esc(g.type)}</span><span class="t"><strong>${esc(g.name)}</strong><br><span class="small muted">${esc(gymDetail(g))}${g.note?` — ${esc(g.note)}`:""}</span></span><button class="icon" data-gdel aria-label="Delete">✕</button></li>`).join("") : `<li class="empty">No workout logged yet today.</li>`;
-  const m=gymMin(dd); document.getElementById("gymLbl").textContent = gl.length ? `${gl.length} logged${m?` · ${m} min`:""}` : "";
-  const names=new Set(); Object.values(S.days).forEach(d=>(d.gym||[]).forEach(g=>names.add(g.name)));
+  document.getElementById("gymList").innerHTML = gl.length ? gl.map(g=>{ const c=catOf(g); const title=g.name || (g.eq||[]).join(", ") || (GYM[c].label||c);
+    const eqTxt = g.name && (g.eq||[]).length ? (g.eq||[]).join(", ") : "";
+    return `<li data-gym="${g.id}"><span class="pill">${GYM[c].icon} ${GYM[c].label||c}</span><span class="t"><strong>${esc(title)}</strong><br><span class="small muted">${esc([eqTxt, gymDetail(g)].filter(Boolean).join(" · "))}${g.note?` — ${esc(g.note)}`:""}</span></span><button class="icon" data-gdel aria-label="Delete">✕</button></li>`; }).join("") : `<li class="empty">No workout logged yet today.</li>`;
+  const byCat={}; gl.forEach(g=>{ const c=catOf(g); byCat[c]=(byCat[c]||0)+(g.min||0); });
+  const m=gymMin(dd); document.getElementById("gymLbl").textContent = gl.length ? (m ? Object.entries(byCat).filter(([,v])=>v).map(([k,v])=>`${GYM[k].icon} ${v}m`).join("  ")+`  · ${m} min` : `${gl.length} logged`) : "";
+  const names=new Set(); Object.values(S.days).forEach(d=>(d.gym||[]).forEach(g=>{ if(g.name && catOf(g)===gymCat) names.add(g.name); }));
   document.getElementById("gymNames").innerHTML=[...names].map(n=>`<option value="${esc(n)}">`).join("");
 }
 document.getElementById("gymForm").addEventListener("submit", e=>{
-  e.preventDefault(); const v=id=>document.getElementById(id).value.trim(); const num=id=>Math.max(0,+v(id)||0);
-  if(!v("gymName")) return;
-  const dd=day(ymd(today())); (dd.gym ||= []).push({id:uid(), name:v("gymName"), type:v("gymType"), min:num("gymMin"), sets:num("gymSets"), reps:num("gymReps"), kg:num("gymKg"), note:v("gymNote")});
-  ["gymName","gymMin","gymSets","gymReps","gymKg","gymNote"].forEach(id=>document.getElementById(id).value="");
-  save(); renderAll();
+  e.preventDefault();
+  const name=document.getElementById("gymName").value.trim(), note=document.getElementById("gymNote").value.trim();
+  const entry={id:uid(), cat:gymCat, name, eq:[...gymSel], note};
+  document.querySelectorAll("#gymFields input").forEach(i=>{ const v=Math.max(0,+i.value||0); if(v) entry[i.dataset.f]=v; });
+  if(!name && !entry.eq.length && !entry.min){ toast("Add an exercise, equipment or minutes"); return; }
+  const dd=day(ymd(today())); (dd.gym ||= []).push(entry);
+  document.getElementById("gymName").value=""; document.getElementById("gymNote").value=""; document.querySelectorAll("#gymFields input").forEach(i=>i.value="");
+  save(); renderAll(); toast(`Logged ${GYM[gymCat].label||gymCat}`);
 });
-document.getElementById("gymName").addEventListener("change", e=>{ // prefill from the last time you did this exercise
+document.getElementById("gymName").addEventListener("change", e=>{ // prefill from the last time you did this
   const name=e.target.value.trim().toLowerCase(); if(!name) return;
-  const keys=Object.keys(S.days).sort().reverse();
-  for(const k of keys){ const g=(S.days[k].gym||[]).slice().reverse().find(x=>x.name.toLowerCase()===name); if(g){
-    document.getElementById("gymType").value=g.type; [["gymMin","min"],["gymSets","sets"],["gymReps","reps"],["gymKg","kg"]].forEach(([id,f])=>{ const el=document.getElementById(id); if(!el.value && g[f]) el.value=g[f]; }); break; } }
+  for(const k of Object.keys(S.days).sort().reverse()){ const g=(S.days[k].gym||[]).slice().reverse().find(x=>(x.name||"").toLowerCase()===name && catOf(x)===gymCat); if(g){
+    if(!gymSel.size) gymSel=new Set((g.eq||[]).filter(x=>gymEquipment(gymCat).includes(x))); renderGymForm();
+    document.querySelectorAll("#gymFields input").forEach(i=>{ if(!i.value && g[i.dataset.f]) i.value=g[i.dataset.f]; }); break; } }
 });
 document.getElementById("gymRepeat").addEventListener("click", ()=>{
   const t=ymd(today()); const k=Object.keys(S.days).filter(x=>x<t && (S.days[x].gym||[]).length).sort().pop();
@@ -426,6 +476,7 @@ document.getElementById("gymList").addEventListener("click", e=>{
   if(!e.target.closest("[data-gdel]")) return; const id=e.target.closest("li").dataset.gym; const dd=day(ymd(today()));
   dd.gym=(dd.gym||[]).filter(g=>g.id!==id); save(); renderAll();
 });
+renderGymForm();
 function sleepHours(dd){ if(!dd.bed||!dd.wake) return null; const [bh,bm]=dd.bed.split(":").map(Number),[wh,wm]=dd.wake.split(":").map(Number); let h=(wh*60+wm-(bh*60+bm))/60; if(h<=0) h+=24; return h; }
 function scale(id, icons, val){ document.getElementById(id).innerHTML = icons.map((ic,i)=>`<button class="${val===i+1?"on":""}" data-sc="${id}" data-v="${i+1}">${ic}</button>`).join(""); }
 
