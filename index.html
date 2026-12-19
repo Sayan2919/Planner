@@ -314,6 +314,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <h2>Backup</h2>
         <p class="small muted" style="margin-top:0">Everything is saved in this browser only. Each device keeps its own copy — use backup to move data between them.</p>
         <div class="row wrap"><button class="btn" id="exportBtn">Save backup</button><label class="btn ghost">Restore<input type="file" id="importFile" accept="application/json" hidden></label><button class="btn ghost" id="resetBtn">Erase all</button></div>
+        <p class="small muted" style="margin:12px 0 0">Version <span id="appVer"></span></p>
       </div>
     </div>
   </section>
@@ -892,7 +893,12 @@ window.addEventListener("storage", e=>{ if(e.key===KEY){ try{ S=Object.assign(de
 
 applyLook(); renderHabDays(); renderWheelSliders(); renderMe(); renderAll();
 { const h=location.hash.slice(1); go(Object.hasOwn(TITLES,h) ? h : "today"); }
-if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+const APP_VERSION="5 · Trainer";
+document.getElementById("appVer").textContent=APP_VERSION;
+if("serviceWorker" in navigator && location.protocol==="https:"){
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update(); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) r.update(); }); }).catch(()=>{});
+  let reloaded=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(!reloaded && navigator.serviceWorker.controller){ reloaded=true; location.reload(); } });
+}
 window.__planner = {parseEntry, ymd}; // for tests
 </script>
 </body>
