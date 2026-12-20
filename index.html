@@ -642,7 +642,7 @@ document.getElementById("quitList").addEventListener("click", e=>{ const b=e.tar
   save(); renderHabits(); });
 
 /* ---------- TRAINER ---------- */
-const defaultStart = () => { const t=today(); return ymd(dowIdx(t)>=5 ? addDays(mondayOf(t),7) : mondayOf(t)); }; // weekend → start next Monday
+const defaultStart = () => ymd(today()); // Day 1 of the program is the start date itself
 const TR = () => (S.trainer ||= {height:"", target:"", min:90, start:defaultStart(), weights:[], done:{}});
 const curWeight = () => { const w=TR().weights; return w.length ? w[w.length-1].kg : null; };
 const bmiOf = (kg,cm) => kg&&cm ? kg/((cm/100)**2) : null;
@@ -741,7 +741,9 @@ function buildDay(week, di){
   return {title:D.title(ph), items, total:items.reduce((a,x)=>a+(x.min||0),0)};
 }
 let trWeek=null, trDaySel=null;
-const progWeekOf = d => Math.floor((mondayOf(d) - mondayOf(parseYmd(TR().start)))/(7*864e5))+1;
+const progDay = d => Math.round((d - parseYmd(TR().start))/864e5); // 0 = start date
+const progWeekOf = d => Math.floor(progDay(d)/7)+1;
+const progDi = d => ((progDay(d)%7)+7)%7;
 function renderTrainer(){
   const T=TR(), w=curWeight(), h=+T.height, t=+T.target, b=bmiOf(w,h);
   const set=(id,v)=>{ const el=document.getElementById(id); if(document.activeElement!==el) el.value=v; };
@@ -779,20 +781,20 @@ function renderTrainer(){
   const rawWk=progWeekOf(today()), curWk=Math.max(1,rawWk);
   if(trWeek==null) trWeek=curWk;
   const {ph,deload}=phaseOf(trWeek), P=PHASE[ph];
-  const ws=addDays(mondayOf(parseYmd(T.start)),(trWeek-1)*7);
+  const ws=addDays(parseYmd(T.start),(trWeek-1)*7);
   document.getElementById("trWeekLbl").textContent=`Week ${trWeek}${trWeek===rawWk?" · this week":rawWk<1&&trWeek===1?" · starts soon":""}`;
   document.getElementById("trPhaseLbl").textContent=`${P.name} phase${deload?" · lighter week":""} · ${ws.toLocaleDateString(undefined,{day:"numeric",month:"short"})}–${addDays(ws,6).toLocaleDateString(undefined,{day:"numeric",month:"short"})}`;
   document.getElementById("trPhaseNote").textContent = deload ? "Lighter week: fewer sets and easier cardio so your body can recover and come back stronger next week." : `${P.reps} reps · ${P.effort}`;
   const tk=ymd(today());
-  if(trDaySel==null || trDaySel.week!==trWeek) trDaySel={week:trWeek, di: trWeek===rawWk ? dowIdx(today()) : 0};
-  document.getElementById("trDays").innerHTML = DOW.map((n,i)=>{ const k=ymd(addDays(ws,i)); const plan=buildDay(trWeek,i); const dn=(T.done[k]||[]).length;
+  if(trDaySel==null || trDaySel.week!==trWeek) trDaySel={week:trWeek, di: trWeek===rawWk ? progDi(today()) : 0};
+  document.getElementById("trDays").innerHTML = [0,1,2,3,4,5,6].map(i=>{ const n=DOW[dowIdx(addDays(ws,i))]; const k=ymd(addDays(ws,i)); const plan=buildDay(trWeek,i); const dn=(T.done[k]||[]).length;
     return `<button class="${i===trDaySel.di?"on":""} ${k===tk?"today":""} ${dn&&dn>=plan.items.length?"done":""}" data-tdi="${i}">${n}<b>${addDays(ws,i).getDate()}</b></button>`; }).join("");
   const di=trDaySel.di, dk=ymd(addDays(ws,di)), plan=buildDay(trWeek,di), done=new Set(T.done[dk]||[]);
   if(!w||!h){ document.getElementById("trDay").innerHTML=`<p class="empty">Add your height and weight above to personalise your plan. Until then this is the standard beginner plan.</p>`; }
   else document.getElementById("trDay").innerHTML="";
   const blocks=[]; plan.items.forEach(it=>{ let b=blocks.find(x=>x.name===it.block); if(!b) blocks.push(b={name:it.block, items:[], min:0}); b.items.push(it); b.min+=it.min||0; });
   const doneMin=plan.items.filter(x=>done.has(x.id)).reduce((a,x)=>a+(x.min||0),0);
-  document.getElementById("trDay").innerHTML += `<div class="row" style="margin-top:14px;justify-content:space-between"><div><strong>${esc(plan.title)}</strong><div class="small muted">${parseYmd(dk).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"})} · ${plan.total} min</div></div><span class="pill">${done.size}/${plan.items.length} · ${doneMin} min</span></div>`+
+  document.getElementById("trDay").innerHTML += `<div class="row" style="margin-top:14px;justify-content:space-between"><div><strong>${esc(plan.title)}</strong><div class="small muted">Day ${(trWeek-1)*7+di+1} · ${parseYmd(dk).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"})} · ${plan.total} min</div></div><span class="pill">${done.size}/${plan.items.length} · ${doneMin} min</span></div>`+
     blocks.map(b=>`<div class="block"><h3><span>${esc(b.name)}</span><span>${b.min} min</span></h3><ul class="list">${b.items.map(it=>`<li class="ex ${done.has(it.id)?"done":""}" data-tri="${it.id}" data-trk="${dk}" data-exname="${esc(it.name)}" data-expresc="${esc(it.sets?`${it.sets} × ${it.reps}${it.rest?` · rest ${it.rest}s`:""}`:`${it.min} min`)}"><button class="chk" data-tr="toggle" aria-label="Done"></button><span class="t">${esc(it.name)}${it.sets?` <span class="muted">— ${it.sets} × ${esc(it.reps)}${it.rest?`, rest ${it.rest}s`:""}</span>`:` <span class="muted">— ${it.min} min</span>`}<small>${esc(it.eq.join(", "))} · ${esc(it.how)}</small></span></li>`).join("")}</ul></div>`).join("")+
     (dk<=tk&&dk>=T.start?`<div class="row" style="margin-top:12px"><button class="btn ghost sm" data-tr-all="${dk}">${done.size===plan.items.length?"Clear all":"Mark all done"}</button><span class="small muted">Ticked items are added to that day's Gym log.</span></div>`:"");
   renderTodayTraining();
@@ -802,7 +804,7 @@ function trSync(dk, plan, ids){ // mirror ticked plan items into that day's gym 
   plan.items.filter(it=>ids.includes(it.id)).forEach(it=>{ const e={id:"tr-"+it.id, cat:it.cat, name:it.name, eq:it.eq.slice(), note:"Trainer plan"};
     if(it.sets){ e.sets=it.sets; const r=parseInt(it.reps); if(/^\d+(–\d+)?$/.test(it.reps) && r) e.reps=r; } if(it.min) e.min=it.min; dd.gym.push(e); });
 }
-function trPlanFor(dk){ const d=parseYmd(dk); return buildDay(Math.max(1,progWeekOf(d)), dowIdx(d)); }
+function trPlanFor(dk){ const d=parseYmd(dk); return buildDay(Math.max(1,progWeekOf(d)), progDi(d)); }
 document.getElementById("trPlanCard").addEventListener("click", e=>{
   const T=TR();
   const dbtn=e.target.closest("[data-tdi]"); if(dbtn){ trDaySel.di=+dbtn.dataset.tdi; renderTrainer(); return; }
@@ -1186,7 +1188,7 @@ window.addEventListener("storage", e=>{ if(e.key===KEY){ try{ S=Object.assign(de
 
 applyLook(); renderHabDays(); renderWheelSliders(); renderMe(); renderAll();
 { const h=location.hash.slice(1); go(Object.hasOwn(TITLES,h) ? h : "today"); }
-const APP_VERSION="8 · Individual exercises";
+const APP_VERSION="9 · Plan starts on your date";
 document.getElementById("appVer").textContent=APP_VERSION;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update(); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) r.update(); }); }).catch(()=>{});
