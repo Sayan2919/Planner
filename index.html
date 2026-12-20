@@ -671,17 +671,19 @@ const PHASE = {
   3:{name:"Strength", sets:[3,4,4,3], reps:"8–10", rest:90, effort:"Challenging. 1–2 reps left. Add 2.5 kg when you reach the top of the range.", hiitCap:22, core:"45 sec"},
   4:{name:"Performance", sets:[4,4,4,3], reps:"6–8", rest:120, effort:"Heavy main lifts with perfect form; keep accessories at 10–12.", hiitCap:25, core:"60 sec"},
 };
-const CARDIO = {
+const CARDIO = { // main cardio machine per phase (cardio days & finishers)
   1:["Incline treadmill walk","Treadmill","Easy pace — you can talk in full sentences (zone 2)."],
-  2:["Elliptical or rowing machine","Elliptical","Steady pace; in the last 10 min do 5 × 1 min faster, 1 min easy."],
+  2:["Rowing machine","Rowing machine","Steady pace; in the last 10 min do 5 × 1 min faster, 1 min easy."],
   3:["Treadmill intervals","Treadmill","Warm up 5 min, then 6 × 2 min hard / 2 min easy, rest steady."],
-  4:["Mixed cardio intervals","Rowing machine","8 × 90 s hard / 90 s easy on rower or bike, rest steady."],
+  4:["Rowing machine intervals","Rowing machine","8 × 90 s hard / 90 s easy, rest steady."],
 };
+const LONG = {1:["Incline treadmill walk","Treadmill"],2:["Elliptical","Elliptical"],3:["Elliptical","Elliptical"],4:["Stationary bike","Stationary bike"]};
+// conditioning stations per phase: [name, equipment]; work/rest seconds
 const HIIT = {
-  1:["Low-impact gym circuit","Air bike","Easy air bike, box step-ups, cable row, goblet squat — 30 s on / 30 s off."],
-  2:["Conditioning circuit","Kettlebell","Kettlebell swings, jump rope, mountain climbers, box step-ups — 40 s on / 20 s off."],
-  3:["HIIT circuit","Battle ropes","Burpees, battle ropes, kettlebell swings, air bike sprints — 40 s on / 20 s off."],
-  4:["HIIT circuit","Air bike","Air bike sprints, slam balls, box jumps, sled push — 45 s on / 15 s off."],
+  1:{on:30,off:30,st:[["Air bike","Air bike"],["Box step-up","Plyo box"],["Seated cable row","Cable"],["Goblet squat","Dumbbells"]]},
+  2:{on:40,off:20,st:[["Kettlebell swing","Kettlebell"],["Jump rope","Jump rope"],["Mountain climber","Bodyweight"],["Box step-up","Plyo box"]]},
+  3:{on:40,off:20,st:[["Burpee","Bodyweight"],["Battle ropes","Battle ropes"],["Kettlebell swing","Kettlebell"],["Air bike sprint","Air bike"]]},
+  4:{on:45,off:15,st:[["Air bike sprint","Air bike"],["Slam ball","Slam ball"],["Box jump","Plyo box"],["Sled push","Sled"]]},
 };
 const DAYS = [
   {key:"str1", title:ph=>ph===1?"Full body A":"Upper body — push"},
@@ -694,13 +696,18 @@ const DAYS = [
 ];
 function buildDay(week, di){
   const {ph,wip,deload}=phaseOf(week), P=PHASE[ph], goal=trGoal();
-  const total=Math.max(20, +TR().min||90), warm=total>=60?10:5, cool=total>=60?10:5, main=total-warm-cool;
+  const total=Math.max(20, +TR().min||90), warm=total>=60?10:6, cool=total>=60?10:5, main=total-warm-cool;
   const rStr = goal==="lose"?0.6 : goal==="gain"?0.8 : 0.7;
   const sets = P.sets[wip], items=[]; let n=0;
   const add = o => items.push({id:`${di}-${n++}`, ...o});
   const D=DAYS[di];
-  add({block:"Warm-up", name:"Easy cardio + dynamic warm-up", eq:["Treadmill"], cat:"Cardio", min:warm, how:"5 min easy treadmill or bike, then arm circles, leg swings and light bodyweight squats."});
-  const cardio = (mins, label) => { const c=CARDIO[ph]; add({block:label||"Cardio", name:c[0], eq:[c[1]], cat:"Cardio", min:Math.round(mins), how: deload?"Lighter week — keep it easy and conversational.":c[2]}); };
+  // warm-up: individual moves
+  add({block:"Warm-up", name:"Easy treadmill walk", eq:["Treadmill"], cat:"Cardio", min:warm-4, how:"Brisk but easy pace, no incline. Just get warm."});
+  add({block:"Warm-up", name:"Arm circles", eq:["Bodyweight"], cat:"Other", sets:1, reps:"10 each way", min:1, how:"Small circles growing bigger, forwards then backwards."});
+  add({block:"Warm-up", name:"Leg swings", eq:["Bodyweight"], cat:"Other", sets:1, reps:"10 each leg", min:1, how:"Hold a rack or wall for balance; swing forward and back, relaxed."});
+  add({block:"Warm-up", name:"Bodyweight squat", eq:["Bodyweight"], cat:"Strength", sets:1, reps:"10", min:2, how:"Slow and controlled — wake up the hips and knees."});
+  const cardio = (mins, label, long) => { const c = long ? LONG[ph] : CARDIO[ph];
+    add({block:label||"Cardio", name:c[0], eq:[c[1]], cat:"Cardio", min:Math.round(mins), how: deload||long ? "Steady, comfortable pace — you can talk in full sentences." : c[2]}); };
   const core = (mins) => { const L=lib("core",ph); const per=Math.max(1,Math.round(mins/4)); const k=Math.min(L.length, Math.max(2, Math.floor(mins/per)));
     L.slice(0,k).forEach(([nm,eq])=>add({block:"Core", name:nm, eq:[eq], cat:"Strength", sets:deload?2:Math.min(3,sets), reps:/plank/i.test(nm)?P.core:"12 each side", min:per, how:"Rest 30 s between sets. Keep your lower back flat."})); };
   if(D.key.startsWith("str")){
@@ -712,18 +719,25 @@ function buildDay(week, di){
       used+=est; add({block:"Strength", name:nm, eq:[eq], cat:"Strength", sets:s, reps, rest, min:est, how: main2?P.effort:(ph>=3?"Controlled reps, 1–2 left in the tank.":P.effort)}); }
     cardio(main-used, "Cardio finisher");
   } else if(D.key==="cardio" || D.key==="long"){
-    const c = Math.round(main*(D.key==="long"?0.8:0.7)); cardio(c, D.key==="long"?"Long steady cardio":"Cardio"); core(main-c);
+    const c = Math.round(main*(D.key==="long"?0.8:0.7)); cardio(c, D.key==="long"?"Long steady cardio":"Cardio", D.key==="long"); core(main-c);
   } else if(D.key==="hiit"){
-    const h=Math.min(Math.round(main*0.35), deload?Math.round(P.hiitCap*0.6):P.hiitCap); const hh=HIIT[ph];
-    add({block:"Conditioning", name:hh[0], eq:[hh[1]], cat:"HIIT", min:h, how:hh[2]+(ph===1?" Go at your own pace; rest whenever you need.":"")});
-    const cr=Math.round(main*0.25); cardio(main-h-cr, "Steady cardio"); core(cr);
+    const h=Math.min(Math.round(main*0.35), deload?Math.round(P.hiitCap*0.6):P.hiitCap); const H=HIIT[ph];
+    const roundSec = H.st.length*(H.on+H.off); const rounds=Math.max(2, Math.round(h*60/roundSec)); const per=Math.round(rounds*(H.on+H.off)/60);
+    H.st.forEach(([nm,eq],i)=>add({block:`Conditioning · ${rounds} rounds`, name:nm, eq:[eq], cat:"HIIT", sets:rounds, reps:`${H.on} s on / ${H.off} s off`, min:per,
+      how:(i===0?`Go through all ${H.st.length} stations in order, then repeat. `:"")+(ph===1?"Easy pace — rest longer if you need.":"Work hard but keep good form.")}));
+    const used=per*H.st.length, cr=Math.round(main*0.25); cardio(main-used-cr, "Steady cardio", true); core(cr);
   } else {
-    const bike=Math.round(main*0.45), circ=Math.round(main*0.35);
-    add({block:"Easy cardio", name:"Easy stationary bike or elliptical", eq:["Stationary bike","Elliptical"], cat:"Cardio", min:bike, how:"Very easy pace — this day is for recovery, not effort."});
-    add({block:"Light machine circuit", name:"Machine circuit at 50% effort", eq:["Machine","Cable"], cat:"Strength", sets:2, reps:"15", min:circ, how:"Leg extension, chest press, seated row, shoulder press machine — light weight, smooth reps, 60 s rest between machines."});
-    core(main-bike-circ);
+    const bike=Math.round(main*0.4), mach=[["Leg extension","Machine"],["Chest press machine","Machine"],["Seated cable row","Cable"],["Seated shoulder press machine","Machine"]];
+    add({block:"Easy cardio", name:"Stationary bike", eq:["Stationary bike"], cat:"Cardio", min:bike, how:"Very easy pace — this day is for recovery, not effort."});
+    mach.forEach(([nm,eq])=>add({block:"Light machines", name:nm, eq:[eq], cat:"Strength", sets:2, reps:"15", rest:60, min:5, how:"About half your usual weight. Smooth, full-range reps."}));
+    core(Math.max(4, main-bike-20));
   }
-  add({block:"Cool-down", name:"Easy bike + static stretches", eq:["Stationary bike","Foam roller"], cat:"Cardio", min:cool, how:"3–5 min very easy cycling, then foam roll and hold stretches for the muscles you trained (30 s each)."});
+  // cool-down: individual moves
+  const cd = cool>=10 ? [3,2,2,1,2] : [2,0,1,1,1];
+  [["Easy stationary bike","Stationary bike","Very easy spin to bring your heart rate down."],["Foam rolling","Foam roller","Slowly roll the muscles you trained, about 30 s per area."],
+   ["Hamstring stretch","Bench","Heel on a bench, lean forward with a flat back. Hold 30 s each leg."],["Quad stretch","Bodyweight","Pull your heel to your glute, knees together. Hold 30 s each leg."],
+   ["Chest stretch","Rack","Forearm on a rack upright, turn your body away gently. Hold 30 s each side."]]
+   .forEach(([nm,eq,how],i)=>{ if(cd[i]) add({block:"Cool-down", name:nm, eq:[eq], cat: i===0?"Cardio":"Other", min:cd[i], how}); });
   return {title:D.title(ph), items, total:items.reduce((a,x)=>a+(x.min||0),0)};
 }
 let trWeek=null, trDaySel=null;
@@ -786,7 +800,7 @@ function renderTrainer(){
 function trSync(dk, plan, ids){ // mirror ticked plan items into that day's gym log
   const dd=day(dk); dd.gym=(dd.gym||[]).filter(g=>!String(g.id).startsWith("tr-"));
   plan.items.filter(it=>ids.includes(it.id)).forEach(it=>{ const e={id:"tr-"+it.id, cat:it.cat, name:it.name, eq:it.eq.slice(), note:"Trainer plan"};
-    if(it.sets){ e.sets=it.sets; const r=parseInt(it.reps); if(!/sec|side/.test(it.reps) && r) e.reps=r; } if(it.min) e.min=it.min; dd.gym.push(e); });
+    if(it.sets){ e.sets=it.sets; const r=parseInt(it.reps); if(/^\d+(–\d+)?$/.test(it.reps) && r) e.reps=r; } if(it.min) e.min=it.min; dd.gym.push(e); });
 }
 function trPlanFor(dk){ const d=parseYmd(dk); return buildDay(Math.max(1,progWeekOf(d)), dowIdx(d)); }
 document.getElementById("trPlanCard").addEventListener("click", e=>{
@@ -936,7 +950,7 @@ const EX = {
 };
 const EX_ALIAS = {"Leg extension":"Leg press","Treadmill":"Incline treadmill walk","Stationary bike":"Easy stationary bike or elliptical","Rowing machine":"Elliptical or rowing machine","Air bike":"Mixed cardio intervals","Kettlebell":"Conditioning circuit"};
 function exInfo(name){ return EX[name] || EX[EX_ALIAS[name]] || null; }
-function drawProps(pt, props, pose){
+let drawProps = function(pt, props, pose){
   const c='stroke="var(--muted)" stroke-width="3" fill="none" stroke-linecap="round"'; let o="";
   const at = k => Array.isArray(k)?k:pt[k];
   for(const [t,...v] of props){
@@ -961,7 +975,7 @@ function drawProps(pt, props, pose){
     else if(t==="rower"){ o+=`<path d="M30 132H160M150 132V108" ${c} stroke-width="4"/><rect x="${pt.P[0]-12}" y="126" width="24" height="6" rx="2" fill="color-mix(in srgb,var(--muted) 60%,transparent)"/><path d="M150 108L${pt.W[0]} ${pt.W[1]}" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="3 3"/>`; }
   }
   return o;
-}
+};
 function figureSVG(pose, t){
   const ease = x => 0.5-0.5*Math.cos(Math.PI*x);
   const e=ease(t), pt={};
@@ -980,6 +994,61 @@ function figureSVG(pose, t){
   o+=`<circle cx="${pt.H[0]}" cy="${pt.H[1]}" r="10" fill="var(--text)"/>`;
   return o;
 }
+Object.assign(POSES,{
+  squat:{a:P_(STAND,{E:[122,46],W:[142,48]}), b:{H:[108,58],S:[100,72],E:[122,72],W:[142,72],P:[80,108],K:[108,110],A:[100,140]}, props:[]},
+  legext:{a:P_(SEAT,{E:[78,90],W:[86,108],K:[106,110],A:[104,138]}), b:P_(SEAT,{E:[78,90],W:[86,108],K:[106,110],A:[134,104]}), props:[["seat"],["pad","A"]]},
+  armcircle:{front:true, a:{H:[100,28],S:[90,44],S2:[110,44],E:[74,44],W:[56,46],E2:[126,44],W2:[144,46],P:[100,88],K:[92,114],A:[90,140],K2:[108,114],A2:[110,140]}, b:{H:[100,28],S:[90,44],S2:[110,44],E:[76,28],W:[64,14],E2:[124,28],W2:[136,14],P:[100,88],K:[92,114],A:[90,140],K2:[108,114],A2:[110,140]}, props:[]},
+  legswing:{a:{H:[100,30],S:[100,44],E:[112,60],W:[124,56],P:[100,88],K:[118,106],A:[134,124],K2:[101,114],A2:[100,140]}, b:{H:[100,30],S:[100,44],E:[112,60],W:[124,56],P:[100,88],K:[86,110],A:[72,132],K2:[101,114],A2:[100,140]}, props:[["line",130,-10,130,140,"seat"]]},
+  jumprope:{a:P_(STAND,{E:[104,68],W:[116,80]}), b:{H:[100,18],S:[100,32],E:[104,56],W:[116,68],P:[100,76],K:[102,102],A:[100,126]}, props:[["arc"]], toe:true},
+  mclimber:{a:{H:[144,102],S:[132,108],E:[132,124],W:[132,140],P:[92,120],K:[116,124],A:[98,138],K2:[71,128],A2:[50,138]}, b:{H:[144,102],S:[132,108],E:[132,124],W:[132,140],P:[92,120],K:[71,128],A:[50,138],K2:[116,124],A2:[98,138]}, props:[]},
+  burpee:{a:{H:[144,102],S:[132,108],E:[132,124],W:[132,140],P:[92,123],K:[71,130],A:[50,138]}, b:{H:[100,10],S:[100,24],E:[104,6],W:[106,-14],P:[100,68],K:[101,94],A:[100,120]}, props:[]},
+  slamball:{a:{H:[100,30],S:[100,44],E:[104,22],W:[106,0],P:[100,88],K:[101,114],A:[100,140]}, b:{H:[124,64],S:[118,74],E:[124,98],W:[128,122],P:[86,98],K:[106,112],A:[100,140]}, props:[["ball","W"]]},
+  boxjump:{a:{H:[84,56],S:[80,70],E:[66,88],W:[58,100],P:[66,104],K:[90,110],A:[84,140]}, b:{H:[128,2],S:[128,16],E:[136,36],W:[146,42],P:[124,60],K:[134,86],A:[130,112]}, props:[["box",108,160,112]]},
+  sled:{a:{H:[132,62],S:[124,70],E:[136,74],W:[148,78],P:[92,92],K:[112,112],A:[100,140],K2:[86,116],A2:[66,138]}, b:{H:[136,62],S:[128,70],E:[140,74],W:[152,78],P:[96,92],K:[84,116],A:[70,138],K2:[118,110],A2:[108,140]}, props:[["sledbox"]]},
+  elliptical:{a:{H:[100,26],S:[100,40],E:[112,54],W:[124,42],E2:[94,58],W2:[106,44],P:[98,84],K:[110,104],A:[112,126],K2:[94,108],A2:[82,124]}, b:{H:[100,26],S:[100,40],E:[94,58],W:[106,44],E2:[112,54],W2:[124,42],P:[98,84],K:[94,108],A:[82,124],K2:[110,104],A2:[112,126]}, props:[["ellip"]]},
+  foamroll:{a:{H:[150,118],S:[138,124],E:[138,138],W:[150,138],P:[96,124],K:[74,128],A:[50,132]}, b:{H:[132,118],S:[120,124],E:[120,138],W:[132,138],P:[78,124],K:[56,128],A:[32,132]}, props:[["roller"]]},
+  hamstretch:{a:{H:[116,40],S:[110,52],E:[116,72],W:[124,88],P:[92,94],K:[94,118],A:[92,140],K2:[116,98],A2:[140,100]}, b:{H:[134,64],S:[126,72],E:[134,88],W:[140,98],P:[92,94],K:[94,118],A:[92,140],K2:[116,98],A2:[140,100]}, props:[["bench",126,176,106]]},
+  quadstretch:{a:{H:[100,30],S:[100,44],E:[112,60],W:[126,56],E2:[96,66],W2:[86,90],P:[100,88],K:[101,114],A:[100,140],K2:[98,114],A2:[90,128]}, b:{H:[100,30],S:[100,44],E:[112,60],W:[126,56],E2:[92,66],W2:[84,90],P:[100,88],K:[101,114],A:[100,140],K2:[100,116],A2:[82,94]}, props:[["line",132,-10,132,140,"seat"]]},
+  chestretch:{a:{H:[100,30],S:[100,44],E:[120,44],W:[122,24],P:[100,88],K:[101,114],A:[100,140]}, b:{H:[96,30],S:[96,44],E:[120,44],W:[122,24],P:[94,88],K:[95,114],A:[94,140]}, props:[["line",126,-10,126,140,"seat"]]},
+});
+const _drawProps = drawProps;
+drawProps = function(pt, props, pose){
+  let o=""; const rest=[]; const c='stroke="var(--muted)" stroke-width="3" fill="none" stroke-linecap="round"';
+  for(const pr of props){ const t=pr[0];
+    if(t==="arc"){ const y=pt.A[1]+6; o+=`<path d="M${pt.W[0]} ${pt.W[1]}Q150 ${y+4} 100 ${y}Q50 ${y-4} ${pt.W[0]-28} ${pt.W[1]}" stroke="var(--accent)" stroke-width="1.5" fill="none"/>`; }
+    else if(t==="sledbox"){ o+=`<path d="M150 70L162 70L170 132H136L150 70Z" fill="color-mix(in srgb,var(--muted) 35%,transparent)"/><path d="M130 136H182" ${c} stroke-width="4"/>`; }
+    else if(t==="ellip"){ o+=`<ellipse cx="98" cy="128" rx="28" ry="6" ${c}/><path d="M130 130L124 30" ${c} stroke-width="4"/>`; }
+    else if(t==="roller"){ o+=`<circle cx="${pt.K[0]}" cy="${135}" r="6" fill="color-mix(in srgb,var(--accent2) 60%,transparent)"/>`; }
+    else rest.push(pr); }
+  return o+_drawProps(pt, rest, pose);
+};
+Object.assign(EX,{
+  "Easy treadmill walk":{p:"walk",m:"Warm-up",s:["Start the treadmill at a comfortable walking speed, no incline.","Walk tall, arms swinging naturally.","Pick up the pace slightly for the last minute."],t:["You should feel warm, not tired.","Don't hold the handrails."]},
+  "Arm circles":{p:"armcircle",m:"Shoulders (warm-up)",s:["Stand tall with arms straight out to the sides.","Make small circles forwards, slowly making them bigger.","Do 10, then reverse direction for 10."],t:["Keep your shoulders down, away from your ears.","Smooth and controlled."]},
+  "Leg swings":{p:"legswing",m:"Hips (warm-up)",s:["Hold a rack upright or wall for balance.","Swing one straight-ish leg forward and back, relaxed.","Do 10, then switch legs."],t:["Let the swing get gradually bigger.","Keep your upper body still."]},
+  "Bodyweight squat":{p:"squat",m:"Legs, hips (warm-up)",s:["Feet shoulder-width, arms straight out in front.","Sit hips back and down as far as is comfortable.","Stand back up. Repeat for the reps given."],t:["Keep your heels down and chest up.","Slow is better here — it's a warm-up."]},
+  "Rowing machine":{p:"rower",m:"Heart, legs, back",s:["Strap your feet in, grab the handle, knees bent.","Push with your legs, then lean back slightly, then pull the handle to your lower ribs.","Return in reverse: arms out, lean forward, then bend your knees."],t:["About 60% of the power comes from your legs.","Keep a steady rhythm — around 22–26 strokes a minute."]},
+  "Rowing machine intervals":{p:"rower",m:"Heart, legs, back",s:["Row easy for 5 minutes to warm up.","Row hard for 90 seconds, then easy for 90 seconds.","Repeat 8 times, then row easy for the rest."],t:["Keep good technique even when tired.","'Hard' should feel hard, not all-out."]},
+  "Elliptical":{p:"elliptical",m:"Heart, legs, arms",s:["Step on and hold the moving handles.","Stride smoothly, pushing and pulling the handles.","Keep a steady pace where you can still talk."],t:["Stand tall — don't lean on the handles.","Add resistance before speed."]},
+  "Stationary bike":{p:"bike",m:"Heart, legs",s:["Adjust the seat so your knee is slightly bent at the bottom of the pedal stroke.","Set a low-to-moderate resistance.","Pedal at a steady, comfortable pace."],t:["Keep your upper body relaxed.","You should be able to talk."]},
+  "Easy stationary bike":{p:"bike",m:"Cool-down",s:["Set a very low resistance.","Pedal slowly and breathe deeply.","Let your heart rate come down."],t:["This is to wind down, not to work.","Stay seated."]},
+  "Air bike":{p:"airbike",m:"Heart, whole body",s:["Sit on the air bike and hold the moving handles.","Push and pull with your arms while pedalling.","Keep a steady effort for the work time."],t:["The harder you push, the more resistance you get.","Keep your back straight."]},
+  "Air bike sprint":{p:"airbike",m:"Heart, whole body",s:["Pedal easy, then on the start go as hard as you can, arms and legs together.","Keep going for the full work time.","Pedal slowly during the rest."],t:["Sprints are short — give it real effort.","Stop if you feel dizzy."]},
+  "Box step-up":{p:"stepup",m:"Quads, glutes",s:["Stand facing a low box or bench.","Step up with one foot, push through that heel and stand tall on top.","Step down and alternate legs."],t:["Use a box at knee height or lower.","Drive through the top leg, don't push off the bottom one."]},
+  "Kettlebell swing":{p:"kbswing",m:"Glutes, hamstrings, core",s:["Stand with feet wider than hips, kettlebell on the floor in front.","Hike it back between your legs, then snap your hips forward to swing it to chest height.","Let it swing back and repeat."],t:["It's a hip hinge — your arms just guide it.","Keep your back flat; don't squat it up."]},
+  "Jump rope":{p:"jumprope",m:"Heart, calves",s:["Hold the handles at hip height, rope behind you.","Turn the rope with your wrists and hop just high enough to clear it.","Land softly on the balls of your feet."],t:["Small jumps, small wrist circles.","If you trip, just restart — it gets easier fast."]},
+  "Mountain climber":{p:"mclimber",m:"Core, shoulders, heart",s:["Start in a high plank, hands under shoulders.","Drive one knee toward your chest, then quickly switch legs.","Keep alternating for the work time."],t:["Keep your hips level, not piked up.","Go slower to keep good form."]},
+  "Burpee":{p:"burpee",m:"Whole body, heart",s:["From standing, squat and place your hands on the floor.","Jump or step your feet back to a plank.","Jump or step your feet back in, then stand and jump up with arms overhead."],t:["Step instead of jumping to make it easier.","Land softly."]},
+  "Battle ropes":{p:"ropes",m:"Shoulders, arms, core, heart",s:["Hold a rope end in each hand, knees bent, chest up.","Whip your arms up and down fast to make waves.","Keep going for the work time."],t:["Stay in a half-squat — power comes from the legs and core too.","Keep the waves going all the way to the anchor."]},
+  "Slam ball":{p:"slamball",m:"Whole body, core",s:["Hold a slam ball overhead with arms straight.","Slam it hard into the floor in front of you, bending your hips and knees.","Pick it up with a flat back and repeat."],t:["Use a dead-bounce slam ball, not a medicine ball.","Don't stand where it can bounce into your face."]},
+  "Box jump":{p:"boxjump",m:"Legs, power",s:["Stand a short step from a sturdy box.","Swing your arms and jump up, landing softly with both feet on the box.","Stand tall, then step down — don't jump down."],t:["Start with a low box.","Land quietly with knees slightly bent."]},
+  "Sled push":{p:"sled",m:"Legs, glutes, heart",s:["Hold the sled handles with arms fairly straight, body leaning forward.","Drive with short, powerful steps.","Push for the full distance or work time."],t:["Keep your back flat and head neutral.","Push from the balls of your feet."]},
+  "Leg extension":{p:"legext",m:"Quads",s:["Sit with the pad just above your ankles and knees in line with the machine's pivot.","Straighten your legs to lift the pad.","Lower slowly."],t:["Don't kick — lift smoothly.","Hold the side handles to stay seated."]},
+  "Foam rolling":{p:"foamroll",m:"Recovery",s:["Sit or lie on the foam roller under the muscle you want to roll.","Roll slowly back and forth over the area.","Pause for a few seconds on tight spots."],t:["Avoid rolling directly on joints or your lower back.","It may feel tight, but shouldn't be sharp pain."]},
+  "Hamstring stretch":{p:"hamstretch",m:"Hamstrings",s:["Put one heel on a bench with that leg straight.","Lean forward from your hips with a flat back until you feel a stretch.","Hold 30 seconds, then switch legs."],t:["Don't round your back to reach further.","Breathe slowly."]},
+  "Quad stretch":{p:"quadstretch",m:"Quads, hip flexors",s:["Hold a rack for balance.","Bend one knee and hold your ankle, bringing your heel toward your glute.","Keep knees together and hold 30 seconds, then switch."],t:["Push your hips slightly forward to feel more stretch.","Stand tall."]},
+  "Chest stretch":{p:"chestretch",m:"Chest, shoulders",s:["Place your forearm against a rack upright at shoulder height.","Gently turn your body away until you feel a stretch across the chest.","Hold 30 seconds, then switch sides."],t:["Keep your shoulder down.","Never force it."]},
+});
 let exAnim=null;
 function openExercise(name, presc){
   const info=exInfo(name); const pose = info && POSES[info.p];
@@ -1117,7 +1186,7 @@ window.addEventListener("storage", e=>{ if(e.key===KEY){ try{ S=Object.assign(de
 
 applyLook(); renderHabDays(); renderWheelSliders(); renderMe(); renderAll();
 { const h=location.hash.slice(1); go(Object.hasOwn(TITLES,h) ? h : "today"); }
-const APP_VERSION="7 · Exercise guides";
+const APP_VERSION="8 · Individual exercises";
 document.getElementById("appVer").textContent=APP_VERSION;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ r.update(); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) r.update(); }); }).catch(()=>{});
